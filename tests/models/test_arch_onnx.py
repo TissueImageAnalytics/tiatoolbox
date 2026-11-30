@@ -39,6 +39,7 @@ def _make_linear_onnx_model(
     *,
     input_layout: str,
     spatial: int = 4,
+    channel_dim: int | str = 3,
 ) -> tuple[np.ndarray, ...]:
     """Build a tiny flatten + linear ONNX model and save it.
 
@@ -51,6 +52,10 @@ def _make_linear_onnx_model(
             Height/width of the model input. Defaults to 4; use a value
             outside ``(1, 3, 4)`` when the test needs the spatial axes to
             be unambiguous with a channel count.
+        channel_dim (int or str):
+            Declared channel axis of the model input. Defaults to 3; pass
+            a name (e.g. ``"C"``) for a symbolic channel axis. The weights
+            still assume 3 runtime channels.
 
     Returns:
         tuple[np.ndarray, ...]:
@@ -64,9 +69,9 @@ def _make_linear_onnx_model(
     )
     bias = np.zeros(NUM_CLASSES, dtype=np.float32)
     if input_layout == "NHWC":
-        input_shape = ["N", spatial, spatial, 3]
+        input_shape = ["N", spatial, spatial, channel_dim]
     elif input_layout == "NCHW":
-        input_shape = ["N", 3, spatial, spatial]
+        input_shape = ["N", channel_dim, spatial, spatial]
     else:  # pragma: no cover - test helper, guarded by the caller
         msg = f"Unknown layout `{input_layout}`."
         raise ValueError(msg)
@@ -103,6 +108,168 @@ def _make_linear_onnx_model(
     onnx.checker.check_model(model)
     onnx.save(model, str(path))
     return weights, bias
+
+
+def _make_data_dependent_output_onnx_model(path: Path) -> None:
+    """Build a tiny model whose output width is only known at runtime.
+
+    A ``NonZero`` node after the linear layer makes the output width
+    data-dependent, so shape inference leaves it unknown at construction
+    time and the mismatch with ``num_classes`` only surfaces at predict
+    time.
+    """
+    weights = RNG.standard_normal((4 * 4 * 3, 5)).astype(np.float32) * 0.1
+    bias = np.zeros(5, dtype=np.float32)
+    weight_init = helper.make_tensor(
+        "W", TensorProto.FLOAT, weights.shape, weights.tobytes(), raw=True
+    )
+    bias_init = helper.make_tensor(
+        "B", TensorProto.FLOAT, bias.shape, bias.tobytes(), raw=True
+    )
+    nodes = [
+        helper.make_node("Flatten", ["X"], ["Xf"], axis=1),
+        helper.make_node("Gemm", ["Xf", "W", "B"], ["Y"]),
+        helper.make_node("NonZero", ["Y"], ["Z"]),
+    ]
+    graph = helper.make_graph(
+        nodes,
+        "tiny_data_dependent_output",
+        inputs=[helper.make_tensor_value_info("X", TensorProto.FLOAT, ["N", 4, 4, 3])],
+        outputs=[
+            # NonZero returns int64 indices.
+            helper.make_tensor_value_info("Z", TensorProto.INT64, [2, None])
+        ],
+        initializer=[weight_init, bias_init],
+    )
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)])
+    model.ir_version = 10
+    onnx.checker.check_model(model)
+    onnx.save(model, str(path))
+    return weights, bias
+
+
+def _make_two_input_onnx_model(path: Path) -> None:
+    """Build a tiny model with two inputs (Add + Flatten + Gemm)."""
+    weights = RNG.standard_normal((4 * 4 * 3, NUM_CLASSES)).astype(np.float32) * 0.1
+    bias = np.zeros(NUM_CLASSES, dtype=np.float32)
+    weight_init = helper.make_tensor(
+        "W", TensorProto.FLOAT, weights.shape, weights.tobytes(), raw=True
+    )
+    bias_init = helper.make_tensor(
+        "B", TensorProto.FLOAT, bias.shape, bias.tobytes(), raw=True
+    )
+    nodes = [
+        helper.make_node("Add", ["X", "X2"], ["Xa"]),
+        helper.make_node("Flatten", ["Xa"], ["Xf"], axis=1),
+        helper.make_node("Gemm", ["Xf", "W", "B"], ["Y"]),
+    ]
+    graph = helper.make_graph(
+        nodes,
+        "tiny_two_input",
+        inputs=[
+            helper.make_tensor_value_info("X", TensorProto.FLOAT, ["N", 4, 4, 3]),
+            helper.make_tensor_value_info("X2", TensorProto.FLOAT, ["N", 4, 4, 3]),
+        ],
+        outputs=[
+            helper.make_tensor_value_info("Y", TensorProto.FLOAT, ["N", NUM_CLASSES])
+        ],
+        initializer=[weight_init, bias_init],
+    )
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)])
+    model.ir_version = 10
+    onnx.checker.check_model(model)
+    onnx.save(model, str(path))
+
+
+def _make_two_output_onnx_model(path: Path) -> None:
+    """Build a tiny model with two outputs (one Gemm each, shared weights)."""
+    weights = RNG.standard_normal((4 * 4 * 3, NUM_CLASSES)).astype(np.float32) * 0.1
+    bias = np.zeros(NUM_CLASSES, dtype=np.float32)
+    weight_init = helper.make_tensor(
+        "W", TensorProto.FLOAT, weights.shape, weights.tobytes(), raw=True
+    )
+    bias_init = helper.make_tensor(
+        "B", TensorProto.FLOAT, bias.shape, bias.tobytes(), raw=True
+    )
+    nodes = [
+        helper.make_node("Flatten", ["X"], ["Xf"], axis=1),
+        helper.make_node("Gemm", ["Xf", "W", "B"], ["Y1"]),
+        helper.make_node("Gemm", ["Xf", "W", "B"], ["Y2"]),
+    ]
+    graph = helper.make_graph(
+        nodes,
+        "tiny_two_output",
+        inputs=[helper.make_tensor_value_info("X", TensorProto.FLOAT, ["N", 4, 4, 3])],
+        outputs=[
+            helper.make_tensor_value_info("Y1", TensorProto.FLOAT, ["N", NUM_CLASSES]),
+            helper.make_tensor_value_info("Y2", TensorProto.FLOAT, ["N", NUM_CLASSES]),
+        ],
+        initializer=[weight_init, bias_init],
+    )
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)])
+    model.ir_version = 10
+    onnx.checker.check_model(model)
+    onnx.save(model, str(path))
+
+
+def _make_3d_input_onnx_model(path: Path) -> None:
+    """Build a tiny model with a 3D (non-image) input."""
+    weights = RNG.standard_normal((4 * 3, NUM_CLASSES)).astype(np.float32) * 0.1
+    bias = np.zeros(NUM_CLASSES, dtype=np.float32)
+    weight_init = helper.make_tensor(
+        "W", TensorProto.FLOAT, weights.shape, weights.tobytes(), raw=True
+    )
+    bias_init = helper.make_tensor(
+        "B", TensorProto.FLOAT, bias.shape, bias.tobytes(), raw=True
+    )
+    nodes = [
+        helper.make_node("Flatten", ["X"], ["Xf"], axis=1),
+        helper.make_node("Gemm", ["Xf", "W", "B"], ["Y"]),
+    ]
+    graph = helper.make_graph(
+        nodes,
+        "tiny_3d_input",
+        inputs=[helper.make_tensor_value_info("X", TensorProto.FLOAT, ["N", 4, 3])],
+        outputs=[
+            helper.make_tensor_value_info("Y", TensorProto.FLOAT, ["N", NUM_CLASSES])
+        ],
+        initializer=[weight_init, bias_init],
+    )
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)])
+    model.ir_version = 10
+    onnx.checker.check_model(model)
+    onnx.save(model, str(path))
+
+
+def _make_3d_output_onnx_model(path: Path) -> None:
+    """Build a tiny model with a 3D output (Reshape after Gemm)."""
+    weights = RNG.standard_normal((4 * 4 * 3, NUM_CLASSES)).astype(np.float32) * 0.1
+    bias = np.zeros(NUM_CLASSES, dtype=np.float32)
+    weight_init = helper.make_tensor(
+        "W", TensorProto.FLOAT, weights.shape, weights.tobytes(), raw=True
+    )
+    bias_init = helper.make_tensor(
+        "B", TensorProto.FLOAT, bias.shape, bias.tobytes(), raw=True
+    )
+    shape_init = helper.make_tensor("S", TensorProto.INT64, [3], [-1, NUM_CLASSES, 1])
+    nodes = [
+        helper.make_node("Flatten", ["X"], ["Xf"], axis=1),
+        helper.make_node("Gemm", ["Xf", "W", "B"], ["Y"]),
+        helper.make_node("Reshape", ["Y", "S"], ["Z"]),
+    ]
+    graph = helper.make_graph(
+        nodes,
+        "tiny_3d_output",
+        inputs=[helper.make_tensor_value_info("X", TensorProto.FLOAT, ["N", 4, 4, 3])],
+        outputs=[
+            helper.make_tensor_value_info("Z", TensorProto.FLOAT, ["N", NUM_CLASSES, 1])
+        ],
+        initializer=[weight_init, bias_init, shape_init],
+    )
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)])
+    model.ir_version = 10
+    onnx.checker.check_model(model)
+    onnx.save(model, str(path))
 
 
 def _expected_logits(
@@ -450,3 +617,179 @@ def test_patch_predictor_end_to_end(
     assert output["predictions"].shape == (2,)
     assert np.all(output["probabilities"] >= 0.0)
     assert np.all(output["probabilities"] <= 1.0)
+
+
+def test_num_classes_must_be_positive_int(
+    nhwc_model: tuple[Path, np.ndarray, np.ndarray],
+) -> None:
+    """num_classes must be a positive integer."""
+    nhwc_model_path, _, _ = nhwc_model
+    for bad_num_classes in (0, -2, "3"):
+        with pytest.raises(ValueError, match=r".*num_classes.*"):
+            ONNXModel(onnx_path=nhwc_model_path, num_classes=bad_num_classes)
+
+
+def test_multiple_inputs_raise(tmp_path: Path) -> None:
+    """A model with more than one input is rejected."""
+    path = tmp_path / "tiny_two_input.onnx"
+    _make_two_input_onnx_model(path)
+    with pytest.raises(ValueError, match=r".*single input.*"):
+        ONNXModel(onnx_path=path, num_classes=NUM_CLASSES)
+
+
+def test_multiple_outputs_raise(tmp_path: Path) -> None:
+    """A model with more than one output is rejected."""
+    path = tmp_path / "tiny_two_output.onnx"
+    _make_two_output_onnx_model(path)
+    with pytest.raises(ValueError, match=r".*single output.*"):
+        ONNXModel(onnx_path=path, num_classes=NUM_CLASSES)
+
+
+def test_unknown_input_output_names_raise(
+    nhwc_model: tuple[Path, np.ndarray, np.ndarray],
+) -> None:
+    """An input or output name missing from the model is rejected."""
+    nhwc_model_path, _, _ = nhwc_model
+    with pytest.raises(ValueError, match=r".*not found.*"):
+        ONNXModel(onnx_path=nhwc_model_path, num_classes=NUM_CLASSES, input_name="nope")
+    with pytest.raises(ValueError, match=r".*not found.*"):
+        ONNXModel(
+            onnx_path=nhwc_model_path, num_classes=NUM_CLASSES, output_name="nope"
+        )
+
+
+def test_mean_std_length_mismatch_raises(
+    nhwc_model: tuple[Path, np.ndarray, np.ndarray],
+) -> None:
+    """Mean and std of different lengths, or only one of them, is rejected."""
+    nhwc_model_path, _, _ = nhwc_model
+    with pytest.raises(ValueError, match=r".*same length.*"):
+        ONNXModel(
+            onnx_path=nhwc_model_path,
+            num_classes=NUM_CLASSES,
+            mean=(0.5, 0.5, 0.5),
+            std=(0.5, 0.5),
+        )
+    with pytest.raises(ValueError, match=r".*mean and std.*"):
+        ONNXModel(
+            onnx_path=nhwc_model_path,
+            num_classes=NUM_CLASSES,
+            mean=(0.485, 0.456, 0.406),
+            std=None,
+        )
+
+
+def test_non_4d_input_raises(tmp_path: Path) -> None:
+    """A model whose input is not 4D is rejected."""
+    path = tmp_path / "tiny_3d_input.onnx"
+    _make_3d_input_onnx_model(path)
+    with pytest.raises(ValueError, match=r".*4D image input.*"):
+        ONNXModel(onnx_path=path, num_classes=NUM_CLASSES)
+
+
+def test_non_2d_output_raises(tmp_path: Path) -> None:
+    """A model whose output is not (batch, num_classes) is rejected."""
+    path = tmp_path / "tiny_3d_output.onnx"
+    _make_3d_output_onnx_model(path)
+    with pytest.raises(ValueError, match=r".*num_classes.*"):
+        ONNXModel(onnx_path=path, num_classes=NUM_CLASSES)
+
+
+def test_explicit_providers_are_used(
+    nhwc_model: tuple[Path, np.ndarray, np.ndarray],
+) -> None:
+    """Explicit execution providers are stored and used."""
+    nhwc_model_path, weights, bias = nhwc_model
+    model = ONNXModel(
+        onnx_path=nhwc_model_path,
+        num_classes=NUM_CLASSES,
+        providers=["CPUExecutionProvider"],
+    )
+    assert model._providers == ["CPUExecutionProvider"]
+    batch = _batch()
+    output = ONNXModel.infer_batch(model, batch, device="cpu")
+    expected = _expected_probabilities(
+        batch,
+        weights,
+        bias,
+        input_layout="NHWC",
+        mean=(0.485, 0.456, 0.406),
+        std=(0.229, 0.224, 0.225),
+    )
+    np.testing.assert_allclose(output, expected, rtol=1e-5, atol=1e-5)
+
+
+def test_cuda_session_uses_cuda_provider_when_available(
+    monkeypatch: pytest.MonkeyPatch,
+    nhwc_model: tuple[Path, np.ndarray, np.ndarray],
+) -> None:
+    """A CUDA device picks the CUDA provider when ORT lists it."""
+    nhwc_model_path, weights, bias = nhwc_model
+    model = ONNXModel(onnx_path=nhwc_model_path, num_classes=NUM_CLASSES)
+    monkeypatch.setattr(
+        "onnxruntime.get_available_providers",
+        lambda: ["CUDAExecutionProvider", "CPUExecutionProvider"],
+    )
+    session = model._session_for_device("cuda")
+    assert model._session_for_device("cuda") is session
+    batch = _batch()
+    output = ONNXModel.infer_batch(model, batch, device="cuda")
+    expected = _expected_probabilities(
+        batch,
+        weights,
+        bias,
+        input_layout="NHWC",
+        mean=(0.485, 0.456, 0.406),
+        std=(0.229, 0.224, 0.225),
+    )
+    np.testing.assert_allclose(output, expected, rtol=1e-5, atol=1e-5)
+
+
+def test_non_4d_batch_raises(
+    nhwc_model: tuple[Path, np.ndarray, np.ndarray],
+) -> None:
+    """A batch that is not 4D is rejected at predict time."""
+    nhwc_model_path, _, _ = nhwc_model
+    model = ONNXModel(onnx_path=nhwc_model_path, num_classes=NUM_CLASSES)
+    batch = RNG.random((2, 4, 3)).astype(np.float32)
+    with pytest.raises(ValueError, match=r".*4D NHWC batch.*"):
+        ONNXModel.infer_batch(model, batch, device="cpu")
+
+
+def test_nchw_layout_with_normalization(tmp_path: Path) -> None:
+    """An NCHW model normalises with per-channel stats after transposing."""
+    path = tmp_path / "tiny_nchw.onnx"
+    weights, bias = _make_linear_onnx_model(path, input_layout="NCHW")
+    model = ONNXModel(onnx_path=path, num_classes=NUM_CLASSES, input_layout="NCHW")
+    batch = _batch()
+    output = ONNXModel.infer_batch(model, batch, device="cpu")
+    expected = _expected_probabilities(
+        batch,
+        weights,
+        bias,
+        input_layout="NCHW",
+        mean=(0.485, 0.456, 0.406),
+        std=(0.229, 0.224, 0.225),
+    )
+    np.testing.assert_allclose(output, expected, rtol=1e-5, atol=1e-5)
+
+
+def test_output_shape_mismatch_at_predict_raises(tmp_path: Path) -> None:
+    """A model whose output width is only known at runtime fails at predict."""
+    path = tmp_path / "tiny_data_dependent_out.onnx"
+    _make_data_dependent_output_onnx_model(path)
+    model = ONNXModel(onnx_path=path, num_classes=NUM_CLASSES)
+    batch = _batch()
+    with pytest.raises(ValueError, match=r".*Model output has shape.*"):
+        ONNXModel.infer_batch(model, batch, device="cpu")
+
+
+def test_dynamic_channel_input(tmp_path: Path) -> None:
+    """A model with a symbolic channel axis leaves input_channels unset."""
+    path = tmp_path / "tiny_dynamic_channel.onnx"
+    _make_linear_onnx_model(path, input_layout="NHWC", channel_dim="C")
+    model = ONNXModel(onnx_path=path, num_classes=NUM_CLASSES)
+    assert model.input_channels is None
+    batch = _batch()
+    output = ONNXModel.infer_batch(model, batch, device="cpu")
+    assert output.shape == (2, NUM_CLASSES)
