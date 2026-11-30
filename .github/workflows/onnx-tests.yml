@@ -55,14 +55,18 @@ jobs:
         python -c "import onnxruntime; print('ONNX Runtime %s' % onnxruntime.__version__)"
 
     - name: Test ONNX model with pytest
+      env:
+        OMP_NUM_THREADS: "1"
+        MKL_NUM_THREADS: "1"
+        ORT_DISABLE_ALL_OPTIMIZATION: "0"
       run: |
-        pytest tests/models/test_arch_onnx.py \
-          --basetemp={envtmpdir} \
+        python -X faulthandler -m pytest tests/models/test_arch_onnx.py \
+          -v -s \
+          --basetemp="${{ runner.temp }}/pytest" \
           --cov=tiatoolbox.models.architecture.onnx_model \
           --cov-report=term \
           --cov-report=xml \
           --cov-config=pyproject.toml \
-          --capture=sys \
           --maxfail=1
 
     - name: Report test coverage to Codecov
