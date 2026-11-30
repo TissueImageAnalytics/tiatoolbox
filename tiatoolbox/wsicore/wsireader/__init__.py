@@ -10,7 +10,6 @@ from .annotation_store import AnnotationStoreReader
 from .base import (
     ArrayView,
     FsspecJsonWSIReader,
-    TIFFWSIReader,
     TIFFWSIReaderDelegate,
     VirtualWSIReader,
     WSIReader,
@@ -24,6 +23,7 @@ from .dicom import DICOMWSIReader
 from .jp2 import JP2WSIReader
 from .ngff import NGFFWSIReader
 from .openslide import OpenSlideWSIReader
+from .tiff import TIFFWSIReader
 from .transformed import TransformedWSIReader
 
 __all__ = [

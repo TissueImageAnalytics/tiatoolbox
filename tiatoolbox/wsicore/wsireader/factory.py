@@ -23,13 +23,13 @@ if TYPE_CHECKING:  # pragma: no cover
     from .annotation_store import AnnotationStoreReader
     from .base import (
         FsspecJsonWSIReader,
-        TIFFWSIReader,
         VirtualWSIReader,
         WSIReader,
     )
     from .dicom import DICOMWSIReader
     from .ngff import NGFFWSIReader
     from .openslide import OpenSlideWSIReader
+    from .tiff import TIFFWSIReader
     from .types import WSIReaderExtraParams, WSIReaderParams
 
 
@@ -280,7 +280,7 @@ def try_ome_tiff(
     post_proc: WSIPostProc,
 ) -> TIFFWSIReader | None:
     """Try to create a TIFFWSIReader for OME-TIFF or QPTIFF formats."""
-    from .base import TIFFWSIReader  # noqa: PLC0415
+    from .tiff import TIFFWSIReader  # noqa: PLC0415
 
     if (
         suffixes[-2:] in ([".ome", ".tiff"], [".ome", ".tif"])
