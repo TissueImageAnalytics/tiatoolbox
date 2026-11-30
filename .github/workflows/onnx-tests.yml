@@ -44,11 +44,10 @@ jobs:
         python -m pip install --upgrade pip
         pip install pytest pytest-cov pytest-runner
         pip install torch torchvision
-        pip install .[onnx]
+        pip install .[onnxruntime]
 
     - name: Print ONNX Version Information
       run: |
-        python -c "import onnx; print('ONNX %s' % onnx.__version__)"
         python -c "import onnxruntime; print('ONNX Runtime %s' % onnxruntime.__version__)"
 
     - name: Test ONNX model with pytest
@@ -64,6 +63,11 @@ jobs:
           --cov-report=term \
           --cov-report=xml \
           --cov-config=pyproject.toml \
+          --maxfail=1
+        pytest tests/models/test_arch_onnx.py \
+          --cov=tiatoolbox --cov-report=term --cov-report=xml --cov-config=pyproject.toml \
+          --capture=sys \
+          --durations=10 --durations-min=1.0 \
           --maxfail=1
 
     - name: Report test coverage to Codecov
