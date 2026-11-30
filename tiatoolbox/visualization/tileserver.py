@@ -1496,8 +1496,9 @@ class TileServer(Flask):
             prop = request.form.get("property")
             if prop is not None and not self._has_snapshot_property(store, prop):
                 return Response(
-                    f"Unavailable snapshot annotation property: {prop}",
+                    "Unavailable snapshot annotation property.",
                     status=422,
+                    mimetype="text/plain",
                 )
             return jsonify(self.update_types(store))
         finally:

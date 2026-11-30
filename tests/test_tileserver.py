@@ -954,8 +954,10 @@ def test_snapshot_inspection_checks_annotation_property(
     if expected_status == 200:
         assert response.get_json() == ["Tumour"]
     else:
-        assert response.get_data(as_text=True) == (
-            f"Unavailable snapshot annotation property: {prop}"
+        assert response.mimetype == "text/plain"
+        assert (
+            response.get_data(as_text=True)
+            == "Unavailable snapshot annotation property."
         )
 
 

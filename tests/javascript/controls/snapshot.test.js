@@ -1009,7 +1009,7 @@ describe("snapshot metadata restore validation", () => {
                     body.get("overlay_path") === "overlays/second.db" &&
                     body.get("property") === "area"
                 ) {
-                    return new Response("Unavailable snapshot annotation property: area", {
+                    return new Response("Unavailable snapshot annotation property.", {
                         status: 422,
                     });
                 }
@@ -1018,7 +1018,7 @@ describe("snapshot metadata restore validation", () => {
             const applyState = vi.fn();
 
             await expect(restoreSnapshot(snapshot, getSnapshotOverlayTypes, applyState))
-                .rejects.toThrow("Unavailable snapshot annotation property: area (overlays/second.db)");
+                .rejects.toThrow("Unavailable snapshot annotation property. (overlays/second.db)");
             expect(applyState).not.toHaveBeenCalled();
 
             snapshot.annotations.property = "diameter";
