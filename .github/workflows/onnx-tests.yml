@@ -42,9 +42,9 @@ jobs:
         sudo apt update
         sudo apt-get install -y libopenjp2-7 libopenjp2-tools
         python -m pip install --upgrade pip
-        pip install uv
-        pip install torch torchvision --index-url https://pytorch.org
-        uv pip install --system pytest pytest-cov -e ".[onnx]" onnx
+        pip install pytest pytest-cov pytest-runner
+        pip install torch torchvision
+        pip install .[onnx]
 
     - name: Print ONNX Version Information
       run: |
