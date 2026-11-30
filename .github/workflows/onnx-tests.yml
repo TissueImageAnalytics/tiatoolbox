@@ -60,7 +60,7 @@ jobs:
         python -X faulthandler -m pytest tests/models/test_arch_onnx.py \
           -v -s \
           --basetemp="${{ runner.temp }}/pytest" \
-          --cov=tiatoolbox.models.architecture.onnx_model \
+          --cov=tiatoolbox \
           --cov-report=term \
           --cov-report=xml \
           --cov-config=pyproject.toml \
