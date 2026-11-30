@@ -7,6 +7,8 @@ import {
     vi,
 } from "vitest";
 
+import { File as NodeFile } from "node:buffer";
+
 import { getSnapshotOverlayTypes } from "../../../tiatoolbox/visualization/openlayers/src/api/tileserver.js";
 
 import {
@@ -17,6 +19,7 @@ import {
     downloadSnapshot,
     getSnapshotOverlayLayer,
     parseSnapshotMetadata,
+    readSnapshotFile,
     readSnapshotPng,
     readSnapshotTextChunk,
     restoreSnapshot,
@@ -1035,6 +1038,19 @@ describe("snapshot metadata restore validation", () => {
         expect(applyState).not.toHaveBeenCalled();
     });
 
+    it("rejects an overlay with a mismatched name before changing the view", async () => {
+        const snapshot = {
+            annotations: metadata,
+            overlays: [{ name: "other", path: "overlays/example_overlay.db" }],
+        };
+        const inspectOverlay = vi.fn();
+        const applyState = vi.fn();
+        await expect(restoreSnapshot(snapshot, inspectOverlay, applyState))
+            .rejects.toThrow("Invalid snapshot overlay name: other");
+        expect(inspectOverlay).not.toHaveBeenCalled();
+        expect(applyState).not.toHaveBeenCalled();
+    });
+
     it("returns a loaded snapshot overlay layer", () => {
         const layer = {};
 
@@ -1196,6 +1212,55 @@ describe("snapshot PNG reader", () => {
         ]);
     }
 
+    it("loads the same viewer state from a PNG and a legacy JSON file", async () => {
+        const state = {
+            version: 1,
+            slide: { path: "slides/example.svs" },
+            viewport: { centre: [120, -80], zoom: 4, rotation: 0.5 },
+            overlays: [],
+            annotations: {
+                displayMode: "type", property: null, secondarySelection: null,
+                colourMap: "viridis", layers: [],
+            },
+            scaleBar: {
+                enabled: true, included: true, colour: "#ffffff",
+                opacity: 80, size: "default", units: "metric",
+            },
+        };
+        const png = withTextChunk(createSnapshotMetadataChunk(state));
+        const json = JSON.stringify(state);
+
+        for (const file of [
+            new NodeFile([png], "view.PNG"),
+            new NodeFile([png], "view", { type: "image/png" }),
+            new NodeFile([json], "view.JSON"),
+            new NodeFile([json], "view", { type: "application/json" }),
+        ]) {
+            await expect(readSnapshotFile(file)).resolves.toEqual(state);
+        }
+        await expect(readSnapshotFile(new NodeFile(["notes"], "notes.txt")))
+            .rejects.toThrow("Choose a snapshot PNG or a legacy JSON file.");
+    });
+
+    it("rejects two snapshot entries in one PNG", () => {
+        const chunk = createSnapshotMetadataChunk({ version: 1 });
+        expect(() => readSnapshotPng(withTextChunk([...chunk, ...chunk])))
+            .toThrow("PNG contains multiple snapshot entries.");
+    });
+
+    // This fixture starts with an 8-byte signature and a 25-byte IHDR chunk.
+    const signature = plainPng.subarray(0, 8);
+    const headerEnd = 33;
+    it.each([
+        ["bad signature", plainPng.subarray(1), "Invalid PNG signature."],
+        ["truncated header chunk", plainPng.subarray(0, 20), "Truncated PNG chunk."],
+        ["missing header", Uint8Array.of(...signature, ...plainPng.subarray(headerEnd)), "Invalid PNG image header."],
+        ["missing image data", Uint8Array.of(...plainPng.subarray(0, headerEnd), ...plainPng.subarray(-12)), "Invalid PNG image structure."],
+        ["missing end chunk", plainPng.subarray(0, -12), "PNG is missing its end chunk."],
+    ])("rejects a PNG with %s", (_name, bytes, message) => {
+        expect(() => readSnapshotPng(bytes)).toThrow(message);
+    });
+
     it("reads viewer state from a complete PNG", () => {
         const metadata = { slide: "café.svs" };
         const png = withTextChunk(createSnapshotMetadataChunk(metadata));
@@ -1233,6 +1298,16 @@ describe("snapshot downloads", () => {
             '{\n    "slide": "café.svs"\n}\n',
         );
         expect(view.getUint32(chunk.length - 4)).toBe(0x67c1994c);
+    });
+
+    it.each([
+        ["Invalid PNG text keyword.", ""],
+        ["Unsupported TIAToolbox snapshot version.", "TIAToolbox.Snapshot.v2\0"],
+        ["Compressed snapshot metadata is unsupported.", "TIAToolbox.Snapshot.v1\0\x01"],
+        ["Invalid snapshot compression flag.", "TIAToolbox.Snapshot.v1\0\x02"],
+        ["Incomplete PNG snapshot metadata.", "TIAToolbox.Snapshot.v1\0\0\0en"],
+    ])("rejects invalid snapshot text with message %s", (message, input) => {
+        expect(() => readSnapshotTextChunk(new TextEncoder().encode(input))).toThrow(message);
     });
 
     it("reads UTF-8 viewer state from a snapshot text chunk", () => {
