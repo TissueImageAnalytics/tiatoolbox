@@ -2095,7 +2095,7 @@ def test_arrayview_unsupported_axes() -> None:
     """Test unsupported axes in ArrayView."""
     array = zarr.ones((128, 128, 3))
     array_view = ArrayView(array=array, axes="FOO")
-    with pytest.raises(ValueError, match="Unsupported axes"):
+    with pytest.raises(IndexError, match="Unsupported axes"):
         array_view[:64, :64, :]
 
 

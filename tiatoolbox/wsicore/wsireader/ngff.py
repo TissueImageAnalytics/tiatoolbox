@@ -632,7 +632,8 @@ class ArrayView:
         if self.axes in ("YXS", "YXC"):
             return self.array[index_tuple]
         if self.axes in ("SYX", "CYX"):
-            y, x, s = index_tuple
+            # Pad then take three indices so unpacking is always length-safe
+            y, x, s = (*index_tuple, slice(None), slice(None), slice(None))[:3]
             return np.rollaxis(self.array[(s, y, x)], 0, 3)
         msg = f"Unsupported axes `{self.axes}`."
-        raise ValueError(msg)
+        raise IndexError(msg)
