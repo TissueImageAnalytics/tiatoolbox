@@ -58,14 +58,6 @@ jobs:
         MKL_NUM_THREADS: "1"
         ORT_DISABLE_ALL_OPTIMIZATION: "0"
       run: |
-        python -X faulthandler -m pytest tests/models/test_arch_onnx.py \
-          -v -s \
-          --basetemp="${{ runner.temp }}/pytest" \
-          --cov=tiatoolbox \
-          --cov-report=term \
-          --cov-report=xml \
-          --cov-config=pyproject.toml \
-          --maxfail=1
         pytest tests/models/test_arch_onnx.py \
           --cov=tiatoolbox --cov-report=term --cov-report=xml --cov-config=pyproject.toml \
           --capture=sys \
