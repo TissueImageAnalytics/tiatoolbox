@@ -20,7 +20,8 @@ from tiatoolbox.utils import postproc_defs
 from tiatoolbox.utils.exceptions import FileNotSupportedError
 from tiatoolbox.wsicore.wsimeta import WSIMeta
 
-from .base import ArrayView, WSIReader
+from .base import WSIReader
+from .ngff import ArrayView
 
 if TYPE_CHECKING:  # pragma: no cover
     from numbers import Number

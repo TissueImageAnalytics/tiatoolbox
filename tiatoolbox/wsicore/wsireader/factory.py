@@ -230,7 +230,7 @@ def try_fsspec(
     power: Number | None,
 ) -> FsspecJsonWSIReader | None:
     """Try to create a FsspecJsonWSIReader if the input is a valid Zarr fsspec."""
-    from .base import FsspecJsonWSIReader  # noqa: PLC0415
+    from .fsspec_json import FsspecJsonWSIReader  # noqa: PLC0415
 
     if is_valid_zarr_fsspec(input_img):
         return FsspecJsonWSIReader(input_img, mpp=mpp, power=power)
