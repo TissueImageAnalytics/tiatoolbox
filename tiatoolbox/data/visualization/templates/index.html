@@ -45,13 +45,13 @@
                 id="settings-snapshot-load"
                 type="button"
             >
-                Load JSON
+                Load Snapshot
             </button>
 
             <input
                 id="settings-snapshot-file"
                 type="file"
-                accept="application/json,.json"
+                accept="image/png,.png,application/json,.json"
                 hidden
             >
         </div>
@@ -1002,10 +1002,10 @@
                     <div class="settings-option">
                         <div class="settings-option-text">
                             <div class="settings-option-label">
-                                Export metadata JSON
+                                Include viewer state in PNG
                             </div>
                             <div class="settings-option-description">
-                                Download snapshot metadata alongside the PNG.
+                                Save viewer settings and file paths in the PNG.
                             </div>
                         </div>
 
@@ -1013,7 +1013,7 @@
                             <input
                                 id="settings-snapshot-metadata"
                                 type="checkbox"
-                                aria-label="Export snapshot metadata JSON"
+                                aria-label="Include viewer state in PNG"
                                 checked
                             >
                             <span class="settings-switch-slider"></span>

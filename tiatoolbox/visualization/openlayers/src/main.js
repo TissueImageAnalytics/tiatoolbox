@@ -27,6 +27,7 @@ import {
     clearOverlays as clearTileServerOverlays,
     createSession,
     getConfiguredFiles,
+    getSnapshotOverlayTypes,
     loadOverlay as loadTileServerOverlay,
     loadSlide,
     removeOverlay as removeTileServerOverlay,
@@ -53,12 +54,14 @@ import {
     createLoadingIndicatorController,
 } from "./controls/loading-indicator.js";
 import {
+    bindSnapshotFileInputs,
     captureMapSnapshot,
     createSnapshotController,
     downloadSnapshot,
-    downloadSnapshotMetadata,
+    createSnapshotMetadataChunk,
     getSnapshotOverlayLayer,
-    parseSnapshotMetadata,
+    readSnapshotFile,
+    restoreSnapshot,
     validateSnapshotAnnotationRestore,
 } from "./controls/snapshot.js";
 import {
@@ -3182,11 +3185,10 @@ async function restoreAnnotationSnapshotMetadata(
     annotationsPanelController.render();
 }
 
-async function restoreSnapshotMetadata(metadata) {
+async function applySnapshotMetadata(metadata) {
     await switchSlide(
         metadata.slide.path,
     );
-
     const overlays =
         [...metadata.overlays].sort(
             (first, second) =>
@@ -3357,7 +3359,6 @@ function createSnapshotMetadata() {
 
     return {
         version: 1,
-        url: window.location.href,
 
         slide: {
             path: currentSlidePath,
@@ -3424,17 +3425,21 @@ const snapshotController =
             const basename =
                 `${getFileStem(currentSlidePath)}_snapshot`;
 
-            downloadSnapshot(
-                blob,
-                `${basename}.png`,
-            );
+            let snapshot = blob;
 
             if (snapshotMetadataInput.checked) {
-                downloadSnapshotMetadata(
+                // The canvas PNG ends with a 12-byte IEND chunk.
+                const metadataChunk = createSnapshotMetadataChunk(
                     createSnapshotMetadata(),
-                    `${basename}.json`,
+                );
+
+                snapshot = new Blob(
+                    [blob.slice(0, -12), metadataChunk, blob.slice(-12)],
+                    { type: "image/png" },
                 );
             }
+
+            downloadSnapshot(snapshot, `${basename}.png`);
         },
     });
 
@@ -3447,26 +3452,23 @@ snapshotLoadButton.addEventListener(
     },
 );
 
-snapshotFileInput.addEventListener(
-    "change",
-    async () => {
-        const file =
-            snapshotFileInput.files?.[0];
-
-        if (file === undefined) {
+bindSnapshotFileInputs(
+    snapshotFileInput,
+    map.getTargetElement(),
+    async (file) => {
+        if (snapshotLoadButton.disabled) {
             return;
         }
 
         snapshotLoadButton.disabled = true;
 
         try {
-            const metadata =
-                parseSnapshotMetadata(
-                    await file.text(),
-                );
+            const metadata = await readSnapshotFile(file);
 
-            await restoreSnapshotMetadata(
+            await restoreSnapshot(
                 metadata,
+                getSnapshotOverlayTypes,
+                applySnapshotMetadata,
             );
         } catch (error) {
             console.error(
@@ -3504,7 +3506,6 @@ snapshotFileInput.addEventListener(
                 4000,
             );
         } finally {
-            snapshotFileInput.value = "";
             snapshotLoadButton.disabled = false;
         }
     },
@@ -3993,11 +3994,12 @@ async function switchSlideImpl(slidePath) {
         throw new Error("Dynamic slide switching requires a TileServer session.");
     }
 
+    const slideInfo = await loadSlide(slidePath);
+
     clearOverlayLayers();
 
     await resetAnnotationRenderer();
 
-    const slideInfo = await loadSlide(slidePath);
     currentSlideInfo = slideInfo;
     currentSlidePath = slidePath;
 

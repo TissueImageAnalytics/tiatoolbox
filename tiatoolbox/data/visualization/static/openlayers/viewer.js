@@ -16192,13 +16192,25 @@ async function Qh(e) {
 	if (!t.ok) throw Error(`Failed to get configured ${e} files.`);
 	return t.json();
 }
-async function $h() {
-	if (!(await fetch("/tileserver/clear_overlays", { method: "PUT" })).ok) throw Error("Failed to clear overlays.");
+async function $h(e, t = null) {
+	let n = new FormData();
+	n.append("overlay_path", e), t !== null && n.append("property", t);
+	let r = await fetch("/tileserver/overlay/types", {
+		method: "POST",
+		body: n
+	});
+	if (r.status === 404) throw Error(`Snapshot overlay is unavailable: ${e}`);
+	if (r.status === 422) throw Error(`${await r.text()} (${e})`);
+	if (!r.ok) throw Error(`Could not inspect snapshot overlay: ${e}`);
+	return r.json();
 }
 async function eg() {
+	if (!(await fetch("/tileserver/clear_overlays", { method: "PUT" })).ok) throw Error("Failed to clear overlays.");
+}
+async function tg() {
 	if (!(await fetch("/tileserver/slide", { method: "DELETE" })).ok) throw Error("Failed to remove the current slide.");
 }
-async function tg(e, t) {
+async function ng(e, t) {
 	let n = new FormData();
 	n.append("overlay_path", e), n.append("layer_name", t);
 	let r = await fetch("/tileserver/overlay", {
@@ -16208,40 +16220,40 @@ async function tg(e, t) {
 	if (!r.ok) throw Error(`Failed to load overlay: ${e}`);
 	return r.json();
 }
-async function ng(e) {
+async function rg(e) {
 	if (!(await fetch(`/tileserver/overlay/${encodeURIComponent(e)}`, { method: "DELETE" })).ok) throw Error(`Failed to remove overlay: ${e}`);
 }
-function rg(e, t) {
+function ig(e, t) {
 	return t === null ? e : `${e}?${new URLSearchParams({ layer: t })}`;
 }
-async function ig(e, t = null) {
+async function ag(e, t = null) {
 	let n = new FormData();
-	if (n.append("val", JSON.stringify(e)), !(await fetch(rg("/tileserver/renderer/where", t), {
+	if (n.append("val", JSON.stringify(e)), !(await fetch(ig("/tileserver/renderer/where", t), {
 		method: "PUT",
 		body: n
 	})).ok) throw Error("Failed to update annotation visibility.");
 }
-async function ag(e, t = null) {
+async function og(e, t = null) {
 	let n = e instanceof Map ? [...e.entries()] : Object.entries(e), r = new FormData();
 	if (r.append("cmap", JSON.stringify({
 		keys: n.map(([e]) => e),
 		values: n.map(([, e]) => e)
-	})), !(await fetch(rg("/tileserver/cmap", t), {
+	})), !(await fetch(ig("/tileserver/cmap", t), {
 		method: "PUT",
 		body: r
 	})).ok) throw Error("Failed to update annotation colours.");
 }
-async function og(e, t = null) {
+async function sg(e, t = null) {
 	let n = e instanceof Map ? [...e.entries()] : Object.entries(e), r = new FormData();
 	if (r.append("opacities", JSON.stringify({
 		keys: n.map(([e]) => e),
 		values: n.map(([, e]) => e)
-	})), !(await fetch(rg("/tileserver/annotation_opacities", t), {
+	})), !(await fetch(ig("/tileserver/annotation_opacities", t), {
 		method: "PUT",
 		body: r
 	})).ok) throw Error("Failed to update annotation opacity.");
 }
-async function sg(e, t = null) {
+async function cg(e, t = null) {
 	let n = new FormData();
 	n.append("types", JSON.stringify(e)), t !== null && n.append("palette", t);
 	let r = await fetch("/tileserver/annotation_colours", {
@@ -16252,63 +16264,63 @@ async function sg(e, t = null) {
 	let i = await r.json();
 	return new Map(i.keys.map((e, t) => [e, i.values[t]]));
 }
-async function cg(e) {
+async function lg(e) {
 	let t = new URLSearchParams({ layer: e }), n = await fetch(`/tileserver/prop_names/all?${t}`);
 	if (!n.ok) throw Error("Failed to get annotation properties.");
 	return n.json();
 }
-async function lg(e, t) {
+async function ug(e, t) {
 	let n = new URLSearchParams({ layer: e }), r = await fetch(`/tileserver/prop_values/${encodeURIComponent(t)}/all?${n}`);
 	if (!r.ok) throw Error("Failed to get annotation property values.");
 	return r.json();
 }
-async function ug(e, t, n, { details: r = !1 } = {}) {
+async function dg(e, t, n, { details: r = !1 } = {}) {
 	let i = new URLSearchParams({ layer: e });
 	r && i.set("details", "1");
 	let a = await fetch(`/tileserver/tap_query/${t}/${n}?${i}`);
 	if (!a.ok) throw Error("Failed to inspect annotation.");
 	return a.json();
 }
-async function dg(e, t = null) {
+async function fg(e, t = null) {
 	let n = new FormData();
-	if (n.append("val", JSON.stringify(e)), !(await fetch(rg("/tileserver/renderer/score_prop", t), {
+	if (n.append("val", JSON.stringify(e)), !(await fetch(ig("/tileserver/renderer/score_prop", t), {
 		method: "PUT",
 		body: n
 	})).ok) throw Error("Failed to update annotation property.");
 }
-async function fg(e, t = null) {
+async function pg(e, t = null) {
 	let n = new FormData();
-	if (n.append("cmap", JSON.stringify(e)), !(await fetch(rg("/tileserver/cmap", t), {
+	if (n.append("cmap", JSON.stringify(e)), !(await fetch(ig("/tileserver/cmap", t), {
 		method: "PUT",
 		body: n
 	})).ok) throw Error("Failed to update annotation colour map.");
 }
-async function pg(e, t = null) {
+async function mg(e, t = null) {
 	let n = new FormData();
-	if (n.append("range", JSON.stringify(e)), !(await fetch(rg("/tileserver/prop_range", t), {
+	if (n.append("range", JSON.stringify(e)), !(await fetch(ig("/tileserver/prop_range", t), {
 		method: "PUT",
 		body: n
 	})).ok) throw Error("Failed to update annotation property range.");
 }
-async function mg(e, t, n, r, i = null) {
+async function hg(e, t, n, r, i = null) {
 	let a = new FormData();
-	if (a.append("type_id", JSON.stringify(e)), a.append("prop", t), a.append("cmap", JSON.stringify(n)), a.append("range", JSON.stringify(r)), !(await fetch(rg("/tileserver/secondary_cmap", i), {
+	if (a.append("type_id", JSON.stringify(e)), a.append("prop", t), a.append("cmap", JSON.stringify(n)), a.append("range", JSON.stringify(r)), !(await fetch(ig("/tileserver/secondary_cmap", i), {
 		method: "PUT",
 		body: a
 	})).ok) throw Error("Failed to update secondary annotation colour map.");
 }
-async function hg(e = null) {
+async function gg(e = null) {
 	let t = new FormData();
-	if (t.append("val", JSON.stringify(null)), !(await fetch(rg("/tileserver/renderer/secondary_cmap", e), {
+	if (t.append("val", JSON.stringify(null)), !(await fetch(ig("/tileserver/renderer/secondary_cmap", e), {
 		method: "PUT",
 		body: t
 	})).ok) throw Error("Failed to clear secondary annotation colour map.");
 }
 // node_modules/ol/control/FullScreen.js
-var gg = ["fullscreenchange", "webkitfullscreenchange"], _g = {
+var _g = ["fullscreenchange", "webkitfullscreenchange"], vg = {
 	ENTERFULLSCREEN: "enterfullscreen",
 	LEAVEFULLSCREEN: "leavefullscreen"
-}, vg = class extends ke {
+}, yg = class extends ke {
 	constructor(e) {
 		e ||= {}, super({
 			element: document.createElement("div"),
@@ -16330,12 +16342,12 @@ var gg = ["fullscreenchange", "webkitfullscreenchange"], _g = {
 		let e = this.getMap();
 		if (!e) return;
 		let t = e.getOwnerDocument();
-		if (yg(t)) {
-			if (bg(t)) Cg(t);
+		if (bg(t)) {
+			if (xg(t)) wg(t);
 			else {
 				let n;
 				if (n = this.source_ ? typeof this.source_ == "string" ? t.getElementById(this.source_) : this.source_ : e.getTargetElement(), !n) return;
-				this.keys_ ? Sg(n) : xg(n);
+				this.keys_ ? Cg(n) : Sg(n);
 			}
 		}
 	}
@@ -16343,7 +16355,7 @@ var gg = ["fullscreenchange", "webkitfullscreenchange"], _g = {
 		let e = this.getMap();
 		if (!e) return;
 		let t = this.isInFullscreen_;
-		this.isInFullscreen_ = bg(e.getOwnerDocument()), t !== this.isInFullscreen_ && (this.setClassName_(this.button_, this.isInFullscreen_), this.isInFullscreen_ ? (Ce(this.labelActiveNode_, this.labelNode_), this.dispatchEvent(_g.ENTERFULLSCREEN)) : (Ce(this.labelNode_, this.labelActiveNode_), this.dispatchEvent(_g.LEAVEFULLSCREEN)), e.updateSize());
+		this.isInFullscreen_ = xg(e.getOwnerDocument()), t !== this.isInFullscreen_ && (this.setClassName_(this.button_, this.isInFullscreen_), this.isInFullscreen_ ? (Ce(this.labelActiveNode_, this.labelNode_), this.dispatchEvent(vg.ENTERFULLSCREEN)) : (Ce(this.labelNode_, this.labelActiveNode_), this.dispatchEvent(vg.LEAVEFULLSCREEN)), e.updateSize());
 	}
 	setClassName_(e, t) {
 		t ? (e.classList.remove(...this.inactiveClassName_), e.classList.add(...this.activeClassName_)) : (e.classList.remove(...this.activeClassName_), e.classList.add(...this.inactiveClassName_));
@@ -16359,33 +16371,33 @@ var gg = ["fullscreenchange", "webkitfullscreenchange"], _g = {
 		let t = this.getMap();
 		if (t) {
 			let n = t.getOwnerDocument();
-			yg(n) ? this.element.classList.remove(ne) : this.element.classList.add(ne);
-			for (let t = 0, r = gg.length; t < r; ++t) e.push(i(n, gg[t], this.handleFullScreenChange_, this));
+			bg(n) ? this.element.classList.remove(ne) : this.element.classList.add(ne);
+			for (let t = 0, r = _g.length; t < r; ++t) e.push(i(n, _g[t], this.handleFullScreenChange_, this));
 			this.handleFullScreenChange_();
 		}
 	}
 };
-function yg(e) {
+function bg(e) {
 	let t = e.body;
 	return !!(t.webkitRequestFullscreen || "requestFullscreen" in t && e.fullscreenEnabled);
 }
-function bg(e) {
-	return !!(e.webkitIsFullScreen || e.fullscreenElement);
-}
 function xg(e) {
-	let t = e;
-	e.requestFullscreen ? e.requestFullscreen() : t.webkitRequestFullscreen && t.webkitRequestFullscreen();
+	return !!(e.webkitIsFullScreen || e.fullscreenElement);
 }
 function Sg(e) {
 	let t = e;
-	t.webkitRequestFullscreen ? t.webkitRequestFullscreen() : xg(e);
+	e.requestFullscreen ? e.requestFullscreen() : t.webkitRequestFullscreen && t.webkitRequestFullscreen();
 }
 function Cg(e) {
+	let t = e;
+	t.webkitRequestFullscreen ? t.webkitRequestFullscreen() : Sg(e);
+}
+function wg(e) {
 	let t = e;
 	e.exitFullscreen ? e.exitFullscreen() : t.webkitExitFullscreen && t.webkitExitFullscreen();
 }
 // node_modules/ol/control/MousePosition.js
-var wg = "projection", Tg = "coordinateFormat", Eg = class extends ke {
+var Tg = "projection", Eg = "coordinateFormat", Dg = class extends ke {
 	constructor(e) {
 		e ||= {};
 		let t = document.createElement("div");
@@ -16393,16 +16405,16 @@ var wg = "projection", Tg = "coordinateFormat", Eg = class extends ke {
 			element: t,
 			render: e.render,
 			target: e.target
-		}), this.on, this.once, this.un, this.addChangeListener(wg, this.handleProjectionChanged_), e.coordinateFormat && this.setCoordinateFormat(e.coordinateFormat), e.projection && this.setProjection(e.projection), this.renderOnMouseOut_ = e.placeholder !== void 0, this.placeholder_ = this.renderOnMouseOut_ ? e.placeholder : "&#160;", this.renderedHTML_ = t.innerHTML, this.mapProjection_ = null, this.transform_ = null, this.wrapX_ = e.wrapX !== !1;
+		}), this.on, this.once, this.un, this.addChangeListener(Tg, this.handleProjectionChanged_), e.coordinateFormat && this.setCoordinateFormat(e.coordinateFormat), e.projection && this.setProjection(e.projection), this.renderOnMouseOut_ = e.placeholder !== void 0, this.placeholder_ = this.renderOnMouseOut_ ? e.placeholder : "&#160;", this.renderedHTML_ = t.innerHTML, this.mapProjection_ = null, this.transform_ = null, this.wrapX_ = e.wrapX !== !1;
 	}
 	handleProjectionChanged_() {
 		this.transform_ = null;
 	}
 	getCoordinateFormat() {
-		return this.get(Tg);
+		return this.get(Eg);
 	}
 	getProjection() {
-		return this.get(wg);
+		return this.get(Tg);
 	}
 	handleMouseMove(e) {
 		let t = this.getMap();
@@ -16419,10 +16431,10 @@ var wg = "projection", Tg = "coordinateFormat", Eg = class extends ke {
 		}
 	}
 	setCoordinateFormat(e) {
-		this.set(Tg, e);
+		this.set(Eg, e);
 	}
 	setProjection(e) {
-		this.set(wg, or(e));
+		this.set(Tg, or(e));
 	}
 	updateHTML_(e) {
 		let t = this.placeholder_;
@@ -16454,7 +16466,7 @@ var wg = "projection", Tg = "coordinateFormat", Eg = class extends ke {
 	}
 };
 // src/controls/map-controls.js
-function Dg({ map: e, viewerApp: t, getSlideSource: n, zoomVisibleInput: r, zoomLevelVisibleInput: i, rotationVisibleInput: a, resetViewButton: o, resetViewControl: s, resetViewVisibleInput: c, fullscreenVisibleInput: l, mousePositionVisibleInput: u, mouseWheelZoomSensitivitySelect: d, zoomButtonStepSelect: f }) {
+function Og({ map: e, viewerApp: t, getSlideSource: n, zoomVisibleInput: r, zoomLevelVisibleInput: i, rotationVisibleInput: a, resetViewButton: o, resetViewControl: s, resetViewVisibleInput: c, fullscreenVisibleInput: l, mousePositionVisibleInput: u, mouseWheelZoomSensitivitySelect: d, zoomButtonStepSelect: f }) {
 	let p = {
 		low: {
 			deltaPerZoom: 600,
@@ -16514,7 +16526,7 @@ function Dg({ map: e, viewerApp: t, getSlideSource: n, zoomVisibleInput: r, zoom
 	o.addEventListener("click", () => {
 		C();
 	});
-	let w = new Eg({
+	let w = new Dg({
 		coordinateFormat: (e) => Ht([e[0], -e[1]], "{x}, {y}", 0),
 		className: "ol-mouse-position",
 		placeholder: "\xA0"
@@ -16525,7 +16537,7 @@ function Dg({ map: e, viewerApp: t, getSlideSource: n, zoomVisibleInput: r, zoom
 		className: "ol-rotate"
 	});
 	e.addControl(T);
-	let E = new vg({ source: t });
+	let E = new yg({ source: t });
 	e.addControl(E);
 	let D = document.createElement("div");
 	D.className = "bottom-controls-group ol-unselectable", t.append(D);
@@ -16575,13 +16587,13 @@ function Dg({ map: e, viewerApp: t, getSlideSource: n, zoomVisibleInput: r, zoom
 	};
 }
 // node_modules/ol-ext/util/getMapCanvas.js
-var Og = function(e) {
+var kg = function(e) {
 	if (!e) return null;
 	var t = e.getViewport().getElementsByClassName("ol-fixedoverlay")[0];
 	return t || (e.getViewport().querySelector(".ol-layers") ? (t = document.createElement("canvas"), t.className = "ol-fixedoverlay", e.getViewport().querySelector(".ol-layers").after(t), e.on("precompose", function(n) {
 		t.width = e.getSize()[0] * n.frameState.pixelRatio, t.height = e.getSize()[1] * n.frameState.pixelRatio;
 	})) : t = e.getViewport().querySelector("canvas")), t;
-}, kg = class extends ke {
+}, Ag = class extends ke {
 	constructor(e) {
 		e ||= {}, super(e), this.setStyle(e.style);
 	}
@@ -16594,7 +16606,7 @@ var Og = function(e) {
 		e && (this._listener = e.on("postcompose", this._draw.bind(this)));
 	}
 	getCanvas(e) {
-		return Og(e);
+		return kg(e);
 	}
 	getContext(e) {
 		var t = e.context;
@@ -16637,7 +16649,7 @@ var Og = function(e) {
 	_draw() {
 		console.warn("[CanvasBase] draw function not implemented.");
 	}
-}, Ag = class extends kg {
+}, jg = class extends Ag {
 	constructor(e) {
 		e ||= {};
 		var t = document.createElement("div");
@@ -16715,7 +16727,7 @@ var Og = function(e) {
 			t.restore();
 		}
 	}
-}, jg = class extends ke {
+}, Mg = class extends ke {
 	constructor(e) {
 		e ||= {};
 		var t = document.createElement("div");
@@ -16747,7 +16759,7 @@ var Og = function(e) {
 	getButtonElement() {
 		return this.button_;
 	}
-}, Mg = class extends jg {
+}, Ng = class extends Mg {
 	constructor(e) {
 		e ||= {}, e.toggleFn && (e.onToggle = e.toggleFn), e.handleClick = function() {
 			t.toggle(), e.onToggle && e.onToggle.call(t, t.getActive());
@@ -16803,7 +16815,7 @@ var Og = function(e) {
 	}
 };
 // src/utils/colours.js
-function Ng(e) {
+function Pg(e) {
 	let t = e.replace("#", "");
 	return /^[0-9a-fA-F]{6}$/.test(t) ? {
 		r: Number.parseInt(t.slice(0, 2), 16),
@@ -16811,7 +16823,7 @@ function Ng(e) {
 		b: Number.parseInt(t.slice(4, 6), 16)
 	} : null;
 }
-function Pg({ r: e, g: t, b: n }) {
+function Fg({ r: e, g: t, b: n }) {
 	let r = [
 		e,
 		t,
@@ -16822,26 +16834,26 @@ function Pg({ r: e, g: t, b: n }) {
 	});
 	return .2126 * r[0] + .7152 * r[1] + .0722 * r[2];
 }
-function Fg(e) {
-	let t = Pg(e);
+function Ig(e) {
+	let t = Fg(e);
 	return 1.05 / (t + .05) >= (t + .05) / .05 ? "#ffffff" : "#000000";
 }
-function Ig(e, t, n) {
+function Lg(e, t, n) {
 	return {
 		r: Math.round(e.r + (t - e.r) * n),
 		g: Math.round(e.g + (t - e.g) * n),
 		b: Math.round(e.b + (t - e.b) * n)
 	};
 }
-function Lg(e, t) {
+function Rg(e, t) {
 	return `rgba(${e.r}, ${e.g}, ${e.b}, ${t})`;
 }
 // src/controls/grid.js
-var Rg = {
+var zg = {
 	fine: 32,
 	default: 64,
 	coarse: 128
-}, zg = 64, Bg = {
+}, Bg = 64, Vg = {
 	light: {
 		line: {
 			r: 255,
@@ -16879,9 +16891,9 @@ var Rg = {
 		outline: "rgba(255, 255, 255, 1)"
 	}
 };
-function Vg({ map: e, projection: t, themeSelect: n, gridThemeSelect: r, gridOpacityInput: i, gridOpacityValue: a, gridSpacingSelect: o, gridLabelsVisibleInput: s, graticuleVisibleInput: c, screenSpaceGraticuleVisibleInput: l, onGraticulesChange: u }) {
+function Hg({ map: e, projection: t, themeSelect: n, gridThemeSelect: r, gridOpacityInput: i, gridOpacityValue: a, gridSpacingSelect: o, gridLabelsVisibleInput: s, graticuleVisibleInput: c, screenSpaceGraticuleVisibleInput: l, onGraticulesChange: u }) {
 	function d() {
-		return Rg[o.value] ?? Rg.default;
+		return zg[o.value] ?? zg.default;
 	}
 	function f() {
 		return r.value === "default" ? n.value === "light" ? "light" : n.value === "high-contrast" ? "dark-contrast" : "dark" : r.value;
@@ -16901,26 +16913,26 @@ function Vg({ map: e, projection: t, themeSelect: n, gridThemeSelect: r, gridOpa
 		text: p
 	});
 	function h() {
-		let t = Bg[f()] ?? Bg.dark, n = Number(i.value) / 100, r = m.getStroke(), o = p;
-		r.setColor(Lg(t.line, n)), o.getFill().setColor(t.label), o.getStroke().setColor(t.outline), a.textContent = `${i.value}%`, e.renderSync();
+		let t = Vg[f()] ?? Vg.dark, n = Number(i.value) / 100, r = m.getStroke(), o = p;
+		r.setColor(Rg(t.line, n)), o.getFill().setColor(t.label), o.getStroke().setColor(t.outline), a.textContent = `${i.value}%`, e.renderSync();
 	}
 	function g() {
 		m.setText(s.checked ? p : null), e.renderSync();
 	}
 	function _(e) {
-		return new Ag({
+		return new jg({
 			projection: e,
-			margin: zg,
+			margin: Bg,
 			style: m,
 			spacing: d(),
 			/* v8 ignore start */
 			formatCoord: (e, t) => (e = t === "left" || t === "right" ? -Math.floor(e) : Math.floor(e), e >= 1e6 && (e = e.toExponential(3), e = e.replace("+", "")), e)
 		});
 	}
-	let v = zg;
+	let v = Bg;
 	function y(t) {
 		let n = d();
-		return new Ag({
+		return new jg({
 			projection: t.getCode(),
 			spacing: n,
 			margin: v,
@@ -16943,7 +16955,7 @@ function Vg({ map: e, projection: t, themeSelect: n, gridThemeSelect: r, gridOpa
 	function S() {
 		u(b, x);
 	}
-	let C = new Mg({
+	let C = new Ng({
 		html: "<i class=\"fas fa-ruler-combined\"></i>",
 		className: "ol-graticule",
 		title: "Toggle Graticule",
@@ -16952,7 +16964,7 @@ function Vg({ map: e, projection: t, themeSelect: n, gridThemeSelect: r, gridOpa
 		}
 	});
 	e.addControl(C);
-	let w = new Mg({
+	let w = new Ng({
 		html: "<i class=\"fas fa-border-all\"></i>",
 		className: "ol-screen-space-graticule",
 		title: "Toggle Screen Space Graticule",
@@ -16999,7 +17011,7 @@ function Vg({ map: e, projection: t, themeSelect: n, gridThemeSelect: r, gridOpa
 	};
 }
 // src/controls/loading-indicator.js
-function Hg({ map: e, element: t, onChange: n = () => {} }) {
+function Ug({ map: e, element: t, onChange: n = () => {} }) {
 	let r = 0, i = !0;
 	function a() {
 		return r > 0 || i;
@@ -17024,8 +17036,13 @@ function Hg({ map: e, element: t, onChange: n = () => {} }) {
 		isLoading: a
 	};
 }
+// src/utils/paths.js
+function Wg(e) {
+	let t = e.split(/[\\/]/).pop() ?? e, n = t.lastIndexOf(".");
+	return n <= 0 ? t : t.slice(0, n);
+}
 // src/controls/snapshot.js
-function Ug(e, t) {
+function Gg(e, t) {
 	if (t === null || t.classList.contains("viewer-control-hidden")) return null;
 	let n = e.getTargetElement(), r = t.querySelector(".ol-scale-line-inner");
 	if (n === null || r === null) return null;
@@ -17055,7 +17072,7 @@ function Ug(e, t) {
 		}
 	};
 }
-function Wg(e, t) {
+function Kg(e, t) {
 	if (t === null) return;
 	let n = e.getContext("2d");
 	if (n === null) return;
@@ -17063,17 +17080,17 @@ function Wg(e, t) {
 	let r = t.inner;
 	n.fillStyle = r.borderTopColour, n.fillRect(r.x, r.y, r.width, r.borderTopWidth), n.fillStyle = r.borderRightColour, n.fillRect(r.x + r.width - r.borderRightWidth, r.y, r.borderRightWidth, r.height), n.fillStyle = r.borderBottomColour, n.fillRect(r.x, r.y + r.height - r.borderBottomWidth, r.width, r.borderBottomWidth), n.fillStyle = r.borderLeftColour, n.fillRect(r.x, r.y, r.borderLeftWidth, r.height), n.fillStyle = r.colour, n.font = r.font, n.textAlign = "center", n.textBaseline = "middle", n.fillText(r.text, r.x + r.width / 2, r.y + r.height / 2);
 }
-async function Gg(e, t = null) {
+async function qg(e, t = null) {
 	let n = e.getSize();
 	if (n === void 0 || n[0] <= 0 || n[1] <= 0) throw Error("The map size is not available for snapshot capture.");
-	let r = Ug(e, t), i = e.getTarget(), a = document.createElement("canvas");
+	let r = Gg(e, t), i = e.getTarget(), a = document.createElement("canvas");
 	a.width = n[0], a.height = n[1];
 	let o = new Promise((t) => {
 		e.once("rendercomplete", t);
 	});
 	e.setTarget(a);
 	try {
-		return await o, Wg(a, r), await new Promise((e, t) => {
+		return await o, Kg(a, r), await new Promise((e, t) => {
 			a.toBlob((n) => {
 				n === null ? t(/* @__PURE__ */ Error("The snapshot could not be encoded as PNG.")) : e(n);
 			}, "image/png");
@@ -17082,19 +17099,107 @@ async function Gg(e, t = null) {
 		e.setTarget(i), e.updateSize(), e.renderSync();
 	}
 }
-function Kg(e, t) {
+function Jg(e, t) {
 	let n = URL.createObjectURL(e), r = document.createElement("a");
 	r.href = n, r.download = t, document.body.appendChild(r), r.click(), r.remove(), URL.revokeObjectURL(n);
 }
-function qg(e, t) {
-	let n = `${JSON.stringify(e, null, 4)}\n`;
-	Kg(new Blob([n], { type: "application/json" }), t);
+function Yg(e) {
+	return `${JSON.stringify(e, null, 4)}\n`;
 }
-var Jg = /* @__PURE__ */ new Set([
+var Xg = "TIAToolbox.Snapshot.v1";
+function Zg(e) {
+	let t = 4294967295;
+	for (let n of e) {
+		t ^= n;
+		for (let e = 0; e < 8; e += 1) {
+			let e = t & 1 ? 3988292384 : 0;
+			t = t >>> 1 ^ e;
+		}
+	}
+	return (t ^ 4294967295) >>> 0;
+}
+function Qg(e) {
+	let t = new TextEncoder(), n = t.encode(Xg), r = t.encode(Yg(e)), i = n.length + 5 + r.length, a = new Uint8Array(12 + i), o = new DataView(a.buffer);
+	o.setUint32(0, i), a.set(t.encode("iTXt"), 4), a.set(n, 8), a.set(r, 8 + n.length + 5);
+	let s = 8 + i;
+	return o.setUint32(s, Zg(a.subarray(4, s))), a;
+}
+function $g(e) {
+	let t = e.indexOf(0);
+	if (t < 1 || t > 79) throw Error("Invalid PNG text keyword.");
+	let n = String.fromCharCode(...e.subarray(0, t));
+	if (!n.startsWith("TIAToolbox.Snapshot.")) return null;
+	if (n !== Xg) throw Error("Unsupported TIAToolbox snapshot version.");
+	let r = e[t + 1];
+	if (r === 1) throw Error("Compressed snapshot metadata is unsupported.");
+	if (r !== 0) throw Error("Invalid snapshot compression flag.");
+	let i = e.indexOf(0, t + 3), a = e.indexOf(0, i + 1);
+	if (i === -1 || a === -1) throw Error("Incomplete PNG snapshot metadata.");
+	try {
+		return new TextDecoder("utf-8", { fatal: !0 }).decode(e.subarray(a + 1));
+	} catch {
+		throw Error("Snapshot metadata contains invalid UTF-8.");
+	}
+}
+function e_(e) {
+	let t = [
+		137,
+		80,
+		78,
+		71,
+		13,
+		10,
+		26,
+		10
+	];
+	if (!t.every((t, n) => e[n] === t)) throw Error("Invalid PNG signature.");
+	let n = new DataView(e.buffer, e.byteOffset, e.byteLength), r = t.length, i = null, a = !1;
+	for (; r + 12 <= e.length;) {
+		let o = n.getUint32(r), s = String.fromCharCode(...e.subarray(r + 4, r + 8)), c = r + 8, l = c + o, u = l + 4;
+		if (u > e.length) throw Error("Truncated PNG chunk.");
+		if (r === t.length && (s !== "IHDR" || o !== 13)) throw Error("Invalid PNG image header.");
+		if (s === "iTXt") {
+			if (Zg(e.subarray(r + 4, l)) !== n.getUint32(l)) throw Error("Invalid PNG text checksum.");
+			let t = $g(e.subarray(c, l));
+			if (t !== null) {
+				if (i !== null) throw Error("PNG contains multiple snapshot entries.");
+				i = t;
+			}
+		}
+		if (s === "IDAT" && (a = !0), s === "IEND") {
+			if (o !== 0 || u !== e.length || !a) throw Error("Invalid PNG image structure.");
+			if (i === null) throw Error("PNG contains no TIAToolbox snapshot metadata.");
+			return i;
+		}
+		r = u;
+	}
+	throw Error("PNG is missing its end chunk.");
+}
+function t_(e, t, n) {
+	e.addEventListener("change", () => {
+		let t = e.files?.[0];
+		e.value = "", t !== void 0 && n(t);
+	}), t.addEventListener("dragover", (e) => {
+		e.dataTransfer?.types.includes("Files") && e.preventDefault();
+	}), t.addEventListener("drop", (e) => {
+		let t = e.dataTransfer;
+		if (!t?.types.includes("Files") || (e.preventDefault(), t.files.length !== 1)) return;
+		let r = t.files[0];
+		(r.type === "image/png" || r.name.toLowerCase().endsWith(".png")) && n(r);
+	});
+}
+async function n_(e) {
+	let t = e.name.toLowerCase(), n;
+	if (t.endsWith(".png") || e.type === "image/png") n = e_(new Uint8Array(await e.arrayBuffer()));
+	else if (t.endsWith(".json") || e.type === "application/json") n = await e.text();
+	else throw Error("Choose a snapshot PNG or a legacy JSON file.");
+	return s_(n);
+}
+var r_ = /* @__PURE__ */ new Set([
 	"type",
 	"property",
 	"secondary"
-]), Yg = /* @__PURE__ */ new Set([
+]), i_ = /* @__PURE__ */ new Set([
 	"viridis",
 	"plasma",
 	"inferno",
@@ -17102,13 +17207,13 @@ var Jg = /* @__PURE__ */ new Set([
 	"cividis",
 	"turbo"
 ]);
-function Xg(e) {
+function a_(e) {
 	return e === null || typeof e == "string" || typeof e == "boolean" || Number.isFinite(e);
 }
-function Zg(e) {
+function o_(e) {
 	return Array.isArray(e) && e.length === 4 && e.every((e) => Number.isFinite(e) && e >= 0 && e <= 1);
 }
-function Qg(e) {
+function s_(e) {
 	let t;
 	try {
 		t = JSON.parse(e);
@@ -17128,20 +17233,20 @@ function Qg(e) {
 		"large"
 	].includes(r.size) || !["metric", "imperial"].includes(r.units)) throw Error("Snapshot metadata does not contain valid scale bar settings.");
 	let i = t.annotations;
-	if (typeof i != "object" || !i || Array.isArray(i) || !Jg.has(i.displayMode) || !Yg.has(i.colourMap) || !Array.isArray(i.layers) || i.displayMode === "type" && (i.property !== null || i.secondarySelection !== null) || i.displayMode === "property" && (typeof i.property != "string" || i.property.length === 0 || i.secondarySelection !== null)) throw Error("Snapshot metadata does not contain valid annotation settings.");
+	if (typeof i != "object" || !i || Array.isArray(i) || !r_.has(i.displayMode) || !i_.has(i.colourMap) || !Array.isArray(i.layers) || i.displayMode === "type" && (i.property !== null || i.secondarySelection !== null) || i.displayMode === "property" && (typeof i.property != "string" || i.property.length === 0 || i.secondarySelection !== null)) throw Error("Snapshot metadata does not contain valid annotation settings.");
 	let a = i.secondarySelection;
-	if (i.displayMode === "secondary" && (typeof i.property != "string" || i.property.length === 0 || typeof a != "object" || !a || Array.isArray(a) || typeof a.layerName != "string" || a.layerName.length === 0 || !Xg(a.annotationType))) throw Error("Snapshot metadata does not contain valid annotation settings.");
+	if (i.displayMode === "secondary" && (typeof i.property != "string" || i.property.length === 0 || typeof a != "object" || !a || Array.isArray(a) || typeof a.layerName != "string" || a.layerName.length === 0 || !a_(a.annotationType))) throw Error("Snapshot metadata does not contain valid annotation settings.");
 	let o = new Set(t.overlays.map((e) => e.name));
-	if (!i.layers.every((e) => typeof e == "object" && !!e && !Array.isArray(e) && typeof e.name == "string" && e.name.length > 0 && o.has(e.name) && Array.isArray(e.types) && e.types.every((e) => typeof e == "object" && !!e && !Array.isArray(e) && Xg(e.annotationType) && Zg(e.colour) && typeof e.visible == "boolean" && Number.isFinite(e.opacity) && e.opacity >= 0 && e.opacity <= 1))) throw Error("Snapshot metadata contains invalid annotation layer state.");
+	if (!i.layers.every((e) => typeof e == "object" && !!e && !Array.isArray(e) && typeof e.name == "string" && e.name.length > 0 && o.has(e.name) && Array.isArray(e.types) && e.types.every((e) => typeof e == "object" && !!e && !Array.isArray(e) && a_(e.annotationType) && o_(e.colour) && typeof e.visible == "boolean" && Number.isFinite(e.opacity) && e.opacity >= 0 && e.opacity <= 1))) throw Error("Snapshot metadata contains invalid annotation layer state.");
 	if (i.displayMode === "secondary" && !i.layers.some((e) => e.name === a.layerName && e.types.some((e) => Object.is(e.annotationType, a.annotationType)))) throw Error("Snapshot metadata contains an invalid secondary annotation selection.");
 	return t;
 }
-function $g(e, t) {
+function c_(e, t) {
 	let n = e[t];
 	if (n === void 0) throw Error(`Loaded overlay could not be found: ${t}`);
 	return n;
 }
-function e_(e, t, n) {
+function l_(e, t, n) {
 	let r = new Set(e.layers.map((e) => e.name));
 	if (r.size !== t.size || [...t].some((e) => !r.has(e))) throw Error("Snapshot annotation state does not match the loaded annotation layers.");
 	for (let t of e.layers) {
@@ -17151,7 +17256,18 @@ function e_(e, t, n) {
 		if (e.length !== r.length || e.some((e) => !r.some((t) => Object.is(t, e)))) throw Error(`Snapshot annotation types do not match layer: ${t.name}`);
 	}
 }
-function t_({ button: e, hasSlide: t, onSnapshot: n }) {
+async function u_(e, t, n) {
+	let { annotations: r } = e, i = /* @__PURE__ */ new Set(), a = /* @__PURE__ */ new Map();
+	for (let { name: n, path: o } of e.overlays) {
+		if (n === "slide" || n !== Wg(o) || i.has(n)) throw Error(`Invalid snapshot overlay name: ${n}`);
+		i.add(n);
+		let e = await t(o, r.property);
+		e !== null && a.set(n, e);
+	}
+	if (l_(r, new Set(a.keys()), a), r.property !== null && a.size === 0) throw Error("Snapshot annotation property requires an annotation layer.");
+	await n(e);
+}
+function d_({ button: e, hasSlide: t, onSnapshot: n }) {
 	let r = !1, i = !1;
 	function a() {
 		let n = t(), a = r || i;
@@ -17181,11 +17297,11 @@ function t_({ button: e, hasSlide: t, onSnapshot: n }) {
 	};
 }
 // node_modules/ol/control/ScaleLine.js
-var n_ = "units", r_ = [
+var f_ = "units", p_ = [
 	1,
 	2,
 	5
-], i_ = 25.4 / .28, a_ = class extends ke {
+], m_ = 25.4 / .28, h_ = class extends ke {
 	constructor(e) {
 		e ||= {};
 		let t = document.createElement("div");
@@ -17195,16 +17311,16 @@ var n_ = "units", r_ = [
 			target: e.target
 		}), this.on, this.once, this.un;
 		let n = e.className === void 0 ? e.bar ? "ol-scale-bar" : "ol-scale-line" : e.className;
-		this.innerElement_ = document.createElement("div"), this.innerElement_.className = n + "-inner", this.element.className = n + " " + te, this.element.appendChild(this.innerElement_), this.viewState_ = null, this.minWidth_ = e.minWidth === void 0 ? 64 : e.minWidth, this.maxWidth_ = e.maxWidth, this.renderedVisible_ = !1, this.renderedWidth_ = void 0, this.renderedHTML_ = "", this.addChangeListener(n_, this.handleUnitsChanged_), this.setUnits(e.units || "metric"), this.scaleBar_ = e.bar || !1, this.scaleBarSteps_ = e.steps || 4, this.scaleBarText_ = e.text || !1, this.dpi_ = e.dpi || void 0;
+		this.innerElement_ = document.createElement("div"), this.innerElement_.className = n + "-inner", this.element.className = n + " " + te, this.element.appendChild(this.innerElement_), this.viewState_ = null, this.minWidth_ = e.minWidth === void 0 ? 64 : e.minWidth, this.maxWidth_ = e.maxWidth, this.renderedVisible_ = !1, this.renderedWidth_ = void 0, this.renderedHTML_ = "", this.addChangeListener(f_, this.handleUnitsChanged_), this.setUnits(e.units || "metric"), this.scaleBar_ = e.bar || !1, this.scaleBarSteps_ = e.steps || 4, this.scaleBarText_ = e.text || !1, this.dpi_ = e.dpi || void 0;
 	}
 	getUnits() {
-		return this.get(n_);
+		return this.get(f_);
 	}
 	handleUnitsChanged_() {
 		this.updateElement_();
 	}
 	setUnits(e) {
-		this.set(n_, e);
+		this.set(f_, e);
 	}
 	setDpi(e) {
 		this.dpi_ = e;
@@ -17216,7 +17332,7 @@ var n_ = "units", r_ = [
 			this.renderedVisible_ && e && (e.style.display = "none", this.renderedVisible_ = !1);
 			return;
 		}
-		let t = e.center, n = e.projection, r = this.getUnits(), i = r == "degrees" ? "degrees" : "m", a = sr(n, e.resolution, t, i), o = this.minWidth_ * (this.dpi_ || i_) / i_, s = this.maxWidth_ === void 0 ? void 0 : this.maxWidth_ * (this.dpi_ || i_) / i_, c = o * a, l = "";
+		let t = e.center, n = e.projection, r = this.getUnits(), i = r == "degrees" ? "degrees" : "m", a = sr(n, e.resolution, t, i), o = this.minWidth_ * (this.dpi_ || m_) / m_, s = this.maxWidth_ === void 0 ? void 0 : this.maxWidth_ * (this.dpi_ || m_) / m_, c = o * a, l = "";
 		if (r == "degrees") {
 			let e = Xt.degrees;
 			c *= e, c < e / 60 ? (l = "″", a *= 3600) : c < e ? (l = "′", a *= 60) : l = "°";
@@ -17229,7 +17345,7 @@ var n_ = "units", r_ = [
 		for (;;) {
 			p = Math.floor(u / 3);
 			let e = 10 ** p;
-			if (d = r_[(u % 3 + 3) % 3] * e, f = Math.round(d / a), isNaN(f)) {
+			if (d = p_[(u % 3 + 3) % 3] * e, f = Math.round(d / a), isNaN(f)) {
 				let e = this.element;
 				e && (e.style.display = "none"), this.renderedVisible_ = !1;
 				return;
@@ -17265,22 +17381,22 @@ var n_ = "units", r_ = [
 	getScaleForResolution() {
 		let e = this.viewState_;
 		if (!e) return 0;
-		let t = sr(e.projection, e.resolution, e.center, "m"), n = this.dpi_ || i_;
+		let t = sr(e.projection, e.resolution, e.center, "m"), n = this.dpi_ || m_;
 		return 1e3 / 25.4 * t * n;
 	}
 	render(e) {
 		let t = e.frameState;
 		this.viewState_ = t ? t.viewState : null, this.updateElement_();
 	}
-}, o_ = {
+}, g_ = {
 	small: 70,
 	default: 100,
 	large: 140
 };
-function s_({ map: e, hasSlide: t, enabledInput: n, colourInput: r, opacityInput: i, opacityValue: a, sizeSelect: o, unitsSelect: s, onControlChange: c }) {
+function __({ map: e, hasSlide: t, enabledInput: n, colourInput: r, opacityInput: i, opacityValue: a, sizeSelect: o, unitsSelect: s, onControlChange: c }) {
 	function l() {
-		let e = o_[o.value] ?? o_.default;
-		return new a_({
+		let e = g_[o.value] ?? g_.default;
+		return new h_({
 			units: s.value,
 			minWidth: e
 		});
@@ -17295,9 +17411,9 @@ function s_({ map: e, hasSlide: t, enabledInput: n, colourInput: r, opacityInput
 		t !== null && (t.style.color = e, t.style.borderColor = e);
 	}
 	function p() {
-		let e = Number(i.value) / 100, t = Ng(r.value);
+		let e = Number(i.value) / 100, t = Pg(r.value);
 		if (t === null) return;
-		let n = Fg(t) === "#ffffff" ? {
+		let n = Ig(t) === "#ffffff" ? {
 			r: 255,
 			g: 255,
 			b: 255
@@ -17306,7 +17422,7 @@ function s_({ map: e, hasSlide: t, enabledInput: n, colourInput: r, opacityInput
 			g: 17,
 			b: 17
 		};
-		u.element.style.backgroundColor = Lg(n, e), a.textContent = `${i.value}%`;
+		u.element.style.backgroundColor = Rg(n, e), a.textContent = `${i.value}%`;
 	}
 	function m() {
 		e.removeControl(u), u = l(), e.addControl(u), c(u), d(), f(), p();
@@ -17337,36 +17453,36 @@ function s_({ map: e, hasSlide: t, enabledInput: n, colourInput: r, opacityInput
 	};
 }
 // node_modules/ol/Overlay.js
-var c_ = {
+var v_ = {
 	ELEMENT: "element",
 	MAP: "map",
 	OFFSET: "offset",
 	POSITION: "position",
 	POSITIONING: "positioning"
-}, l_ = class extends j {
+}, y_ = class extends j {
 	constructor(e) {
 		super(), this.on, this.once, this.un, this.options = e, this.id = e.id, this.insertFirst = e.insertFirst === void 0 || e.insertFirst, this.stopEvent = e.stopEvent === void 0 || e.stopEvent, this.element = document.createElement("div"), this.element.className = e.className === void 0 ? "ol-overlay-container " + ee : e.className, this.element.style.position = "absolute", this.element.style.pointerEvents = "auto", this.autoPan = e.autoPan === !0 ? {} : e.autoPan || void 0, this.rendered = {
 			transform_: "",
 			visible: !0
-		}, this.mapPostrenderListenerKey = null, this.addChangeListener(c_.ELEMENT, this.handleElementChanged), this.addChangeListener(c_.MAP, this.handleMapChanged), this.addChangeListener(c_.OFFSET, this.handleOffsetChanged), this.addChangeListener(c_.POSITION, this.handlePositionChanged), this.addChangeListener(c_.POSITIONING, this.handlePositioningChanged), e.element !== void 0 && this.setElement(e.element), this.setOffset(e.offset === void 0 ? [0, 0] : e.offset), this.setPositioning(e.positioning || "top-left"), e.position !== void 0 && this.setPosition(e.position);
+		}, this.mapPostrenderListenerKey = null, this.addChangeListener(v_.ELEMENT, this.handleElementChanged), this.addChangeListener(v_.MAP, this.handleMapChanged), this.addChangeListener(v_.OFFSET, this.handleOffsetChanged), this.addChangeListener(v_.POSITION, this.handlePositionChanged), this.addChangeListener(v_.POSITIONING, this.handlePositioningChanged), e.element !== void 0 && this.setElement(e.element), this.setOffset(e.offset === void 0 ? [0, 0] : e.offset), this.setPositioning(e.positioning || "top-left"), e.position !== void 0 && this.setPosition(e.position);
 	}
 	getElement() {
-		return this.get(c_.ELEMENT);
+		return this.get(v_.ELEMENT);
 	}
 	getId() {
 		return this.id;
 	}
 	getMap() {
-		return this.get(c_.MAP) || null;
+		return this.get(v_.MAP) || null;
 	}
 	getOffset() {
-		return this.get(c_.OFFSET);
+		return this.get(v_.OFFSET);
 	}
 	getPosition() {
-		return this.get(c_.POSITION);
+		return this.get(v_.POSITION);
 	}
 	getPositioning() {
-		return this.get(c_.POSITIONING);
+		return this.get(v_.POSITIONING);
 	}
 	handleElementChanged() {
 		we(this.element);
@@ -17395,23 +17511,23 @@ var c_ = {
 		this.updatePixelPosition();
 	}
 	setElement(e) {
-		this.set(c_.ELEMENT, e);
+		this.set(v_.ELEMENT, e);
 	}
 	setMap(e) {
-		this.set(c_.MAP, e);
+		this.set(v_.MAP, e);
 	}
 	setOffset(e) {
-		this.set(c_.OFFSET, e);
+		this.set(v_.OFFSET, e);
 	}
 	setPosition(e) {
-		this.set(c_.POSITION, e);
+		this.set(v_.POSITION, e);
 	}
 	performAutoPan() {
 		this.autoPan && this.panIntoView(this.autoPan);
 	}
 	panIntoView(e) {
 		let t = this.getMap();
-		if (!t || !t.getTargetElement() || !this.get(c_.POSITION)) return;
+		if (!t || !t.getTargetElement() || !this.get(v_.POSITION)) return;
 		let n = t.getSize(), r = this.getElement();
 		if (!n || !r) return;
 		let i = t.getTargetElement();
@@ -17443,7 +17559,7 @@ var c_ = {
 		];
 	}
 	setPositioning(e) {
-		this.set(c_.POSITIONING, e);
+		this.set(v_.POSITIONING, e);
 	}
 	setVisible(e) {
 		this.rendered.visible !== e && (this.element.style.display = e ? "" : "none", this.rendered.visible = e);
@@ -17468,7 +17584,7 @@ var c_ = {
 	getOptions() {
 		return this.options;
 	}
-}, u_ = .75, d_ = .1, f_ = class extends ke {
+}, b_ = .75, x_ = .1, S_ = class extends ke {
 	constructor(e) {
 		e ||= {}, super({
 			element: document.createElement("div"),
@@ -17490,7 +17606,7 @@ var c_ = {
 			c.addLayer(e);
 		});
 		let l = document.createElement("div");
-		l.className = "ol-overviewmap-box", l.style.boxSizing = "border-box", this.boxOverlay_ = new l_({
+		l.className = "ol-overviewmap-box", l.style.boxSizing = "border-box", this.boxOverlay_ = new y_({
 			position: [0, 0],
 			positioning: "center-center",
 			element: l
@@ -17567,13 +17683,13 @@ var c_ = {
 		if (this.viewExtent_ && $e(r, this.viewExtent_)) return;
 		this.viewExtent_ = r;
 		let i = t.getSize(), a = t.getView().calculateExtentInternal(i), o = t.getPixelFromCoordinateInternal(ht(r)), s = t.getPixelFromCoordinateInternal(st(r)), c = Math.abs(o[0] - s[0]), l = Math.abs(o[1] - s[1]), u = i[0], d = i[1];
-		c < u * d_ || l < d * d_ || c > u * u_ || l > d * u_ ? this.resetExtent_() : Ge(a, r) || this.recenter_();
+		c < u * x_ || l < d * x_ || c > u * b_ || l > d * b_ ? this.resetExtent_() : Ge(a, r) || this.recenter_();
 	}
 	resetExtent_() {
 		let e = this.getMap();
 		if (!e) return;
 		let t = this.ovmap_, n = e.getSize(), r = e.getView().calculateExtentInternal(n), i = t.getView();
-		bt(r, 1 / (2 ** (Math.log(u_ / d_) / Math.LN2 / 2) * d_)), i.fitInternal($i(r));
+		bt(r, 1 / (2 ** (Math.log(b_ / x_) / Math.LN2 / 2) * x_)), i.fitInternal($i(r));
 	}
 	recenter_() {
 		let e = this.getMap();
@@ -17646,7 +17762,7 @@ var c_ = {
 	render(e) {
 		this.validateExtent_(), this.updateBox_();
 	}
-}, p_ = {
+}, C_ = {
 	small: {
 		width: 220,
 		height: 180
@@ -17660,11 +17776,11 @@ var c_ = {
 		height: 320
 	}
 };
-function m_({ map: e, source: t, projection: n, extent: r, sizeSelect: i, visibleInput: a, hasSlide: o }) {
+function w_({ map: e, source: t, projection: n, extent: r, sizeSelect: i, visibleInput: a, hasSlide: o }) {
 	let s = new Cs();
 	t !== null && s.setSource(t);
 	function c() {
-		return p_[i.value] ?? p_.default;
+		return C_[i.value] ?? C_.default;
 	}
 	function l(e, t) {
 		let n = c(), r = [(t[0] + t[2]) / 2, (t[1] + t[3]) / 2], i = t[2] - t[0], a = t[3] - t[1], o = Math.max(i / n.width, a / n.height), s = new ds({
@@ -17683,7 +17799,7 @@ function m_({ map: e, source: t, projection: n, extent: r, sizeSelect: i, visibl
 	u.className = "overview-toggle-icon", u.innerHTML = "<i class=\"fas fa-chevron-up\"></i>";
 	let d = document.createElement("span");
 	d.className = "overview-toggle-icon", d.innerHTML = "<i class=\"fas fa-chevron-down\"></i>";
-	let f = new f_({
+	let f = new S_({
 		className: "ol-overviewmap ol-custom-overviewmap",
 		layers: [s],
 		collapsed: !1,
@@ -17737,8 +17853,8 @@ function m_({ map: e, source: t, projection: n, extent: r, sizeSelect: i, visibl
 	};
 }
 // src/components/file-select.js
-var h_ = 0;
-function g_(e) {
+var T_ = 0;
+function E_(e) {
 	let t = document.createElement("div");
 	t.className = "viewer-file-select";
 	let n = document.createElement("button");
@@ -17750,7 +17866,7 @@ function g_(e) {
 	let a = document.createElement("input");
 	a.type = "text", a.className = "viewer-file-select-search", a.placeholder = "Search", a.autocomplete = "off", a.spellcheck = !1, a.setAttribute("aria-label", `Search ${e.toLowerCase()}`);
 	let o = document.createElement("div");
-	o.className = "viewer-file-select-options", o.id = `viewer-file-select-${h_}`, o.setAttribute("role", "listbox"), h_ += 1, n.setAttribute("aria-controls", o.id), a.setAttribute("aria-controls", o.id), i.append(a, o), t.append(n, i);
+	o.className = "viewer-file-select-options", o.id = `viewer-file-select-${T_}`, o.setAttribute("role", "listbox"), T_ += 1, n.setAttribute("aria-controls", o.id), a.setAttribute("aria-controls", o.id), i.append(a, o), t.append(n, i);
 	let s = [], c = "", l = e, u = [], d = -1;
 	function f(e) {
 		t.classList.toggle("open", e), i.hidden = !e, n.setAttribute("aria-expanded", e.toString());
@@ -17828,16 +17944,11 @@ function g_(e) {
 		t.contains(e.target) || _();
 	}), t.disabled = !0, t;
 }
-// src/utils/paths.js
-function __(e) {
-	let t = e.split(/[\\/]/).pop() ?? e, n = t.lastIndexOf(".");
-	return n <= 0 ? t : t.slice(0, n);
-}
 // src/panels/files.js
-function v_({ panel: e, toggle: t, container: n, configuredSlides: r, configuredOverlays: i, getCurrentSlidePath: a, hasSlide: o, hasOverlays: s, onSlideSelected: c, onOverlaySelected: l, onClearSlide: u, onClearOverlays: d, onOpen: f }) {
+function D_({ panel: e, toggle: t, container: n, configuredSlides: r, configuredOverlays: i, getCurrentSlidePath: a, hasSlide: o, hasOverlays: s, onSlideSelected: c, onOverlaySelected: l, onClearSlide: u, onClearOverlays: d, onOpen: f }) {
 	let p = document.createElement("div");
 	p.className = "viewer-file-selectors";
-	let m = g_("Select slide"), h = g_("Load overlay");
+	let m = E_("Select slide"), h = E_("Load overlay");
 	p.append(m, h);
 	let g = document.createElement("div");
 	g.className = "viewer-file-actions";
@@ -17861,7 +17972,7 @@ function v_({ panel: e, toggle: t, container: n, configuredSlides: r, configured
 		e.setFiles(t, n);
 	}
 	function C(e) {
-		let t = __(e);
+		let t = Wg(e);
 		return i.files.filter((e) => (e.name.split(/[\\/]/).pop() ?? e.name).includes(t));
 	}
 	function w() {
@@ -17939,7 +18050,7 @@ function v_({ panel: e, toggle: t, container: n, configuredSlides: r, configured
 	};
 }
 // src/panels/layers.js
-function y_({ panel: e, toggle: t, list: n, getSlideLayer: r, getCurrentSlidePath: i, getOverlayLayers: a, onRemoveLayer: o, onOpen: s }) {
+function O_({ panel: e, toggle: t, list: n, getSlideLayer: r, getCurrentSlidePath: i, getOverlayLayers: a, onRemoveLayer: o, onOpen: s }) {
 	function c(n) {
 		n && s(), e.classList.toggle("hidden", !n), t.classList.toggle("active", n);
 	}
@@ -17947,7 +18058,7 @@ function y_({ panel: e, toggle: t, list: n, getSlideLayer: r, getCurrentSlidePat
 		let e = [], t = r();
 		t.getSource() !== null && e.push({
 			id: "slide",
-			name: __(i() ?? "slide"),
+			name: Wg(i() ?? "slide"),
 			layer: t
 		});
 		let n = Object.entries(a()).map(([e, t]) => ({
@@ -18022,10 +18133,10 @@ function y_({ panel: e, toggle: t, list: n, getSlideLayer: r, getCurrentSlidePat
 	};
 }
 // src/panels/annotations.js
-function b_(e) {
+function k_(e) {
 	return typeof e == "string" ? e : `#${e.slice(0, 3).map((e) => Math.round(e * 255).toString(16).padStart(2, "0")).join("")}`;
 }
-function x_({ panel: e, toggle: t, list: n, selectAllButton: r, deselectAllButton: i, importButton: a, importInput: o, exportButton: s, colourBySelect: c, paletteField: l, paletteSelect: u, colourMapField: d, colourMapSelect: f, secondaryTypeField: p, secondaryTypeSelect: m, propertyField: h, propertySelect: g, propertyLegend: _, propertyLegendCaption: v, propertyMin: y, propertyMax: b, linkOpacityInput: x, getAnnotationGroups: S, getAnnotationTypes: C, getAnnotationColour: w, getDisplayMode: T, getPalette: E, getColourMap: D, getAnnotationProperties: O, getAnnotationProperty: k, getSecondaryType: A, getPropertyRange: j, isAnnotationTypeVisible: M, getAnnotationOpacity: N, getOpacityLinked: P, onColourChange: F, onVisibilityChange: ee, onOpacityChange: te, onOpacityLinkChange: ne, onPaletteChange: re, onColourMapChange: ie, onDisplayModeChange: ae, onPropertyChange: oe, onSecondaryTypeChange: se, onSetAllVisibility: ce, onImport: le, onExport: ue, onOpen: de }) {
+function A_({ panel: e, toggle: t, list: n, selectAllButton: r, deselectAllButton: i, importButton: a, importInput: o, exportButton: s, colourBySelect: c, paletteField: l, paletteSelect: u, colourMapField: d, colourMapSelect: f, secondaryTypeField: p, secondaryTypeSelect: m, propertyField: h, propertySelect: g, propertyLegend: _, propertyLegendCaption: v, propertyMin: y, propertyMax: b, linkOpacityInput: x, getAnnotationGroups: S, getAnnotationTypes: C, getAnnotationColour: w, getDisplayMode: T, getPalette: E, getColourMap: D, getAnnotationProperties: O, getAnnotationProperty: k, getSecondaryType: A, getPropertyRange: j, isAnnotationTypeVisible: M, getAnnotationOpacity: N, getOpacityLinked: P, onColourChange: F, onVisibilityChange: ee, onOpacityChange: te, onOpacityLinkChange: ne, onPaletteChange: re, onColourMapChange: ie, onDisplayModeChange: ae, onPropertyChange: oe, onSecondaryTypeChange: se, onSetAllVisibility: ce, onImport: le, onExport: ue, onOpen: de }) {
 	function fe(n) {
 		n && (de(), ge()), e.classList.toggle("hidden", !n), t.classList.toggle("active", n);
 	}
@@ -18092,7 +18203,7 @@ function x_({ panel: e, toggle: t, list: n, selectAllButton: r, deselectAllButto
 					pe(() => ee(r, a, l.checked));
 				});
 				let u = document.createElement("input");
-				u.type = "color", u.className = "annotations-panel-colour", u.value = b_(w(r, a)), u.title = `Change ${i} colour`, u.disabled = t === "property" || t === "secondary", u.addEventListener("change", () => {
+				u.type = "color", u.className = "annotations-panel-colour", u.value = k_(w(r, a)), u.title = `Change ${i} colour`, u.disabled = t === "property" || t === "secondary", u.addEventListener("change", () => {
 					pe(() => F(r, a, u.value));
 				});
 				let d = document.createElement("span");
@@ -18146,21 +18257,21 @@ function x_({ panel: e, toggle: t, list: n, selectAllButton: r, deselectAllButto
 	};
 }
 // src/panels/settings.js
-var S_ = {
+var j_ = {
 	dark: "#111111",
 	light: "#f2f2f2",
 	"high-contrast": "#000000"
-}, C_ = "tiatoolbox-openlayers-settings";
-function w_({ viewerApp: e, panel: t, toggle: n, closeButton: r, tabs: i, tabPanels: a, resetDefaultsButton: o, themeSelect: s, controlOpacityInput: c, controlOpacityValue: l, annotationInspectionEnabledInput: u, multipleAnnotationSelectionInput: d, zoomVisibleInput: f, zoomLevelVisibleInput: p, rotationVisibleInput: m, graticuleVisibleInput: h, screenSpaceGraticuleVisibleInput: g, resetViewVisibleInput: _, fullscreenVisibleInput: v, mousePositionVisibleInput: y, overviewMapVisibleInput: b, overviewMapSizeSelect: x, mouseWheelZoomSensitivitySelect: S, zoomButtonStepSelect: C, gridThemeSelect: w, gridOpacityInput: T, gridSpacingSelect: E, gridLabelsVisibleInput: D, scaleBarEnabledInput: O, scaleBarColourInput: k, scaleBarOpacityInput: A, scaleBarSizeSelect: j, scaleBarUnitsSelect: M, snapshotVisibleInput: N, snapshotScaleBarInput: P, snapshotMetadataInput: F, onAnnotationInspectionChange: ee, onMultipleAnnotationSelectionChange: te, onThemeChange: ne, onControlVisibilityChange: re, onReset: ie }) {
+}, M_ = "tiatoolbox-openlayers-settings";
+function N_({ viewerApp: e, panel: t, toggle: n, closeButton: r, tabs: i, tabPanels: a, resetDefaultsButton: o, themeSelect: s, controlOpacityInput: c, controlOpacityValue: l, annotationInspectionEnabledInput: u, multipleAnnotationSelectionInput: d, zoomVisibleInput: f, zoomLevelVisibleInput: p, rotationVisibleInput: m, graticuleVisibleInput: h, screenSpaceGraticuleVisibleInput: g, resetViewVisibleInput: _, fullscreenVisibleInput: v, mousePositionVisibleInput: y, overviewMapVisibleInput: b, overviewMapSizeSelect: x, mouseWheelZoomSensitivitySelect: S, zoomButtonStepSelect: C, gridThemeSelect: w, gridOpacityInput: T, gridSpacingSelect: E, gridLabelsVisibleInput: D, scaleBarEnabledInput: O, scaleBarColourInput: k, scaleBarOpacityInput: A, scaleBarSizeSelect: j, scaleBarUnitsSelect: M, snapshotVisibleInput: N, snapshotScaleBarInput: P, snapshotMetadataInput: F, onAnnotationInspectionChange: ee, onMultipleAnnotationSelectionChange: te, onThemeChange: ne, onControlVisibilityChange: re, onReset: ie }) {
 	let ae = !1;
 	function oe(e) {
 		t.classList.toggle("hidden", !e), n.classList.toggle("active", e);
 	}
 	function se() {
-		let t = Ng(S_[s.value] ?? S_.dark);
+		let t = Pg(j_[s.value] ?? j_.dark);
 		/* v8 ignore if */
 		if (t === null) return;
-		let n = Number(c.value) / 100, r = Fg(t), i = r === "#ffffff" ? {
+		let n = Number(c.value) / 100, r = Ig(t), i = r === "#ffffff" ? {
 			r: 255,
 			g: 255,
 			b: 255
@@ -18176,8 +18287,8 @@ function w_({ viewerApp: e, panel: t, toggle: n, closeButton: r, tabs: i, tabPan
 			r: 255,
 			g: 255,
 			b: 255
-		}, o = r === "#ffffff" ? 255 : 0, u = Ig(t, o, .08), d = Ig(t, o, .16), f = Ig(t, o, .28), p = Ig(t, o, .4), m = Ig(t, o, .58);
-		e.style.setProperty("--viewer-control-opacity", n.toString()), e.style.setProperty("--viewer-control-background", Lg(t, n)), e.style.setProperty("--viewer-control-surface-background", Lg(u, n)), e.style.setProperty("--viewer-control-hover-background", Lg(d, n)), e.style.setProperty("--viewer-control-pressed-background", Lg(f, n)), e.style.setProperty("--viewer-control-foreground", r), e.style.setProperty("--viewer-control-hover-foreground", Fg(d)), e.style.setProperty("--viewer-control-pressed-foreground", Fg(f)), e.style.setProperty("--viewer-control-muted-foreground", Lg(i, .7)), e.style.setProperty("--viewer-control-subtle-foreground", Lg(i, .55)), e.style.setProperty("--viewer-control-border", Lg(p, Math.max(n, .7))), e.style.setProperty("--viewer-control-focus-border", Lg(m, Math.max(n, .9))), e.style.setProperty("--viewer-control-foreground-shadow", Lg(a, .75)), l.textContent = `${c.value}%`;
+		}, o = r === "#ffffff" ? 255 : 0, u = Lg(t, o, .08), d = Lg(t, o, .16), f = Lg(t, o, .28), p = Lg(t, o, .4), m = Lg(t, o, .58);
+		e.style.setProperty("--viewer-control-opacity", n.toString()), e.style.setProperty("--viewer-control-background", Rg(t, n)), e.style.setProperty("--viewer-control-surface-background", Rg(u, n)), e.style.setProperty("--viewer-control-hover-background", Rg(d, n)), e.style.setProperty("--viewer-control-pressed-background", Rg(f, n)), e.style.setProperty("--viewer-control-foreground", r), e.style.setProperty("--viewer-control-hover-foreground", Ig(d)), e.style.setProperty("--viewer-control-pressed-foreground", Ig(f)), e.style.setProperty("--viewer-control-muted-foreground", Rg(i, .7)), e.style.setProperty("--viewer-control-subtle-foreground", Rg(i, .55)), e.style.setProperty("--viewer-control-border", Rg(p, Math.max(n, .7))), e.style.setProperty("--viewer-control-focus-border", Rg(m, Math.max(n, .9))), e.style.setProperty("--viewer-control-foreground-shadow", Rg(a, .75)), l.textContent = `${c.value}%`;
 	}
 	function ce() {
 		let e = {
@@ -18221,13 +18332,13 @@ function w_({ viewerApp: e, panel: t, toggle: n, closeButton: r, tabs: i, tabPan
 			}
 		};
 		try {
-			window.localStorage.setItem(C_, JSON.stringify(e));
+			window.localStorage.setItem(M_, JSON.stringify(e));
 		} catch {}
 	}
 	function le() {
 		let e;
 		try {
-			let t = window.localStorage.getItem(C_);
+			let t = window.localStorage.getItem(M_);
 			if (t === null) return;
 			e = JSON.parse(t);
 		} catch {
@@ -18319,7 +18430,7 @@ function w_({ viewerApp: e, panel: t, toggle: n, closeButton: r, tabs: i, tabPan
 	}
 	function de() {
 		try {
-			window.localStorage.removeItem(C_);
+			window.localStorage.removeItem(M_);
 		} catch {}
 	}
 	function fe() {
@@ -18395,7 +18506,7 @@ function w_({ viewerApp: e, panel: t, toggle: n, closeButton: r, tabs: i, tabPan
 	};
 }
 // src/utils/annotation-colours.js
-async function T_(e, t, n, r = {}) {
+async function P_(e, t, n, r = {}) {
 	let i = [...new Set(t)].filter((t) => !e.has(t));
 	if (i.length === 0) return e;
 	let a = i.filter((e) => !Object.hasOwn(r, String(e))), o = a.length === 0 ? /* @__PURE__ */ new Map() : await n(a);
@@ -18410,30 +18521,30 @@ async function T_(e, t, n, r = {}) {
 	}
 	return e;
 }
-function E_(e) {
+function F_(e) {
 	return typeof e == "object" && !!e && !Array.isArray(e);
 }
-function D_(e, t) {
-	if (!E_(e)) throw Error(`${t} must be an object.`);
+function I_(e, t) {
+	if (!F_(e)) throw Error(`${t} must be an object.`);
 	for (let [n, r] of Object.entries(e)) if (!Array.isArray(r) || r.length !== 3 && r.length !== 4 || !r.every((e) => typeof e == "number" && Number.isFinite(e) && e >= 0 && e <= 255)) throw Error(`Invalid annotation colour for ${t}.${n}.`);
 }
-function O_(e) {
-	if (!E_(e)) throw Error("Annotation colour config must be an object.");
+function L_(e) {
+	if (!F_(e)) throw Error("Annotation colour config must be an object.");
 	let t = Object.hasOwn(e, "color_dict"), n = Object.hasOwn(e, "layer_color_dicts");
 	if (!t && !n) throw Error("Annotation colour config must contain color_dict or layer_color_dicts.");
 	let r = t ? e.color_dict : {};
-	D_(r, "color_dict");
+	I_(r, "color_dict");
 	let i = {};
 	if (n) {
-		if (!E_(e.layer_color_dicts)) throw Error("layer_color_dicts must be an object.");
-		for (let [t, n] of Object.entries(e.layer_color_dicts)) D_(n, `layer_color_dicts.${t}`), i[t] = n;
+		if (!F_(e.layer_color_dicts)) throw Error("layer_color_dicts must be an object.");
+		for (let [t, n] of Object.entries(e.layer_color_dicts)) I_(n, `layer_color_dicts.${t}`), i[t] = n;
 	}
 	return {
 		colorDict: r,
 		layerColorDicts: i
 	};
 }
-function k_(e, t, n, r = {}) {
+function R_(e, t, n, r = {}) {
 	let i = new Map(e);
 	for (let e of new Set(t)) {
 		let t = String(e), a = Object.hasOwn(r, t) ? r[t] : n[t];
@@ -18448,7 +18559,7 @@ function k_(e, t, n, r = {}) {
 	}
 	return i;
 }
-function A_(e, t) {
+function z_(e, t) {
 	let n = {};
 	for (let r of new Set(t)) {
 		let t = e.get(r);
@@ -18462,7 +18573,7 @@ function A_(e, t) {
 	return { color_dict: n };
 }
 // src/utils/annotation-filters.js
-function j_(e, t) {
+function B_(e, t) {
 	let n = e.filter((e) => t.get(e) ?? !0);
 	if (n.length === e.length) return null;
 	if (n.length === 0) {
@@ -18472,7 +18583,7 @@ function j_(e, t) {
 	return n.map((e) => `(props["type"]==${JSON.stringify(e)})`).join(" | ");
 }
 // src/utils/numbers.js
-function M_(e) {
+function V_(e) {
 	if (e.length === 0) return null;
 	let t = Infinity, n = -Infinity;
 	for (let r of e) {
@@ -18482,7 +18593,7 @@ function M_(e) {
 	return [t, n];
 }
 // src/main.js
-function N_(e, t, n) {
+function H_(e, t, n) {
 	return new gp({
 		url: `/tileserver/layer/slide/${e}/zoomify/{TileGroup}/{z}-{x}-{y}@1x.jpg?v=${n}`,
 		size: t.slide_dimensions,
@@ -18490,179 +18601,179 @@ function N_(e, t, n) {
 		zDirection: -1
 	});
 }
-var P_ = document.getElementById("map"), F_ = document.querySelector(".viewer-app"), I_ = document.getElementById("viewer-loading-indicator"), L_ = document.getElementById("snapshot-button"), R_ = document.querySelector(".snapshot-control"), z_ = document.getElementById("settings-snapshot-visible"), B_ = document.getElementById("settings-snapshot-scale-bar"), V_ = document.getElementById("settings-snapshot-metadata"), H_ = document.getElementById("settings-snapshot-load"), U_ = document.getElementById("settings-snapshot-file"), W_ = document.getElementById("settings-snapshot-load-status"), G_ = document.getElementById("viewer-panel"), K_ = document.getElementById("viewer-panel-toggle"), q_ = document.getElementById("viewer-files"), J_ = document.getElementById("layer-editor"), Y_ = document.getElementById("layer-editor-toggle"), X_ = document.getElementById("layer-editor-list"), Z_ = document.getElementById("annotations-panel"), Q_ = document.getElementById("annotations-toggle"), $_ = document.getElementById("annotations-panel-list"), ev = document.getElementById("annotations-colour-by"), tv = document.getElementById("annotations-palette-field"), nv = document.getElementById("annotations-palette"), rv = document.getElementById("annotations-colour-map-field"), iv = document.getElementById("annotations-colour-map"), av = document.getElementById("annotations-secondary-type-field"), ov = document.getElementById("annotations-secondary-type"), sv = document.getElementById("annotations-property-field"), cv = document.getElementById("annotations-property"), lv = document.getElementById("annotations-property-legend"), uv = document.getElementById("annotations-property-legend-caption"), dv = document.getElementById("annotations-property-min"), fv = document.getElementById("annotations-property-max"), pv = document.getElementById("annotations-link-opacity"), mv = document.getElementById("annotation-inspectors"), hv = document.getElementById("annotations-select-all"), gv = document.getElementById("annotations-deselect-all"), _v = document.getElementById("annotations-import-colours"), vv = document.getElementById("annotations-import-colours-file"), yv = document.getElementById("annotations-export-colours"), bv = document.getElementById("settings-panel"), xv = document.getElementById("settings-toggle"), Sv = document.getElementById("settings-close"), Cv = document.querySelectorAll(".settings-tab"), wv = document.querySelectorAll(".settings-tab-panel"), Tv = document.getElementById("settings-annotation-inspection"), Ev = document.getElementById("settings-multiple-annotation-selection"), Dv = document.getElementById("settings-zoom-visible"), Ov = document.getElementById("settings-zoom-level-visible"), kv = document.getElementById("settings-rotation-visible"), Av = document.getElementById("settings-graticule-visible"), jv = document.getElementById("settings-screen-space-graticule-visible"), Mv = document.getElementById("reset-view-button"), Nv = document.querySelector(".reset-view-control"), Pv = document.getElementById("settings-reset-view-visible"), Fv = document.getElementById("settings-fullscreen-visible"), Iv = document.getElementById("settings-mouse-position-visible"), Lv = document.getElementById("settings-overview-map-visible"), Rv = document.getElementById("settings-overview-map-size"), zv = document.getElementById("settings-mouse-wheel-zoom-sensitivity"), Bv = document.getElementById("settings-zoom-button-step"), Vv = document.getElementById("settings-scale-bar-enabled"), Hv = document.getElementById("settings-theme"), Uv = document.getElementById("settings-grid-theme"), Wv = document.getElementById("settings-grid-opacity"), Gv = document.getElementById("settings-grid-opacity-value"), Kv = document.getElementById("settings-grid-spacing"), qv = document.getElementById("settings-grid-labels-visible"), Jv = document.getElementById("settings-control-opacity"), Yv = document.getElementById("settings-control-opacity-value"), Xv = document.getElementById("settings-reset-defaults"), Zv = document.getElementById("settings-scale-bar-colour"), Qv = document.getElementById("settings-scale-bar-opacity"), $v = document.getElementById("settings-scale-bar-opacity-value"), ey = document.getElementById("settings-scale-bar-size"), ty = document.getElementById("settings-scale-bar-units");
-if (P_ === null || F_ === null) throw Error("The OpenLayers viewer could not be found.");
-if (I_ === null || L_ === null || R_ === null || z_ === null || B_ === null || V_ === null || H_ === null || U_ === null || W_ === null || G_ === null || K_ === null || J_ === null || Y_ === null || X_ === null || Z_ === null || Q_ === null || $_ === null || hv === null || gv === null || _v === null || vv === null || yv === null || ev === null || tv === null || nv === null || rv === null || iv === null || sv === null || cv === null || lv === null || uv === null || dv === null || fv === null || pv === null || mv === null || av === null || ov === null || bv === null || xv === null || Sv === null || Tv === null || Ev === null || Dv === null || Ov === null || kv === null || Av === null || jv === null || Mv === null || Nv === null || Pv === null || Fv === null || Iv === null || Lv === null || Rv === null || zv === null || Bv === null || Hv === null || Uv === null || Wv === null || Gv === null || Kv === null || qv === null || Jv === null || Yv === null || Xv === null || Vv === null || Zv === null || Qv === null || $v === null || ey === null || ty === null || q_ === null) throw Error("The OpenLayers viewer controls could not be found.");
-var ny = 0, ry = 0, iy = /* @__PURE__ */ new Map(), ay = new Wf();
-function oy() {
-	ny += 1, ry += 1;
+var U_ = document.getElementById("map"), W_ = document.querySelector(".viewer-app"), G_ = document.getElementById("viewer-loading-indicator"), K_ = document.getElementById("snapshot-button"), q_ = document.querySelector(".snapshot-control"), J_ = document.getElementById("settings-snapshot-visible"), Y_ = document.getElementById("settings-snapshot-scale-bar"), X_ = document.getElementById("settings-snapshot-metadata"), Z_ = document.getElementById("settings-snapshot-load"), Q_ = document.getElementById("settings-snapshot-file"), $_ = document.getElementById("settings-snapshot-load-status"), ev = document.getElementById("viewer-panel"), tv = document.getElementById("viewer-panel-toggle"), nv = document.getElementById("viewer-files"), rv = document.getElementById("layer-editor"), iv = document.getElementById("layer-editor-toggle"), av = document.getElementById("layer-editor-list"), ov = document.getElementById("annotations-panel"), sv = document.getElementById("annotations-toggle"), cv = document.getElementById("annotations-panel-list"), lv = document.getElementById("annotations-colour-by"), uv = document.getElementById("annotations-palette-field"), dv = document.getElementById("annotations-palette"), fv = document.getElementById("annotations-colour-map-field"), pv = document.getElementById("annotations-colour-map"), mv = document.getElementById("annotations-secondary-type-field"), hv = document.getElementById("annotations-secondary-type"), gv = document.getElementById("annotations-property-field"), _v = document.getElementById("annotations-property"), vv = document.getElementById("annotations-property-legend"), yv = document.getElementById("annotations-property-legend-caption"), bv = document.getElementById("annotations-property-min"), xv = document.getElementById("annotations-property-max"), Sv = document.getElementById("annotations-link-opacity"), Cv = document.getElementById("annotation-inspectors"), wv = document.getElementById("annotations-select-all"), Tv = document.getElementById("annotations-deselect-all"), Ev = document.getElementById("annotations-import-colours"), Dv = document.getElementById("annotations-import-colours-file"), Ov = document.getElementById("annotations-export-colours"), kv = document.getElementById("settings-panel"), Av = document.getElementById("settings-toggle"), jv = document.getElementById("settings-close"), Mv = document.querySelectorAll(".settings-tab"), Nv = document.querySelectorAll(".settings-tab-panel"), Pv = document.getElementById("settings-annotation-inspection"), Fv = document.getElementById("settings-multiple-annotation-selection"), Iv = document.getElementById("settings-zoom-visible"), Lv = document.getElementById("settings-zoom-level-visible"), Rv = document.getElementById("settings-rotation-visible"), zv = document.getElementById("settings-graticule-visible"), Bv = document.getElementById("settings-screen-space-graticule-visible"), Vv = document.getElementById("reset-view-button"), Hv = document.querySelector(".reset-view-control"), Uv = document.getElementById("settings-reset-view-visible"), Wv = document.getElementById("settings-fullscreen-visible"), Gv = document.getElementById("settings-mouse-position-visible"), Kv = document.getElementById("settings-overview-map-visible"), qv = document.getElementById("settings-overview-map-size"), Jv = document.getElementById("settings-mouse-wheel-zoom-sensitivity"), Yv = document.getElementById("settings-zoom-button-step"), Xv = document.getElementById("settings-scale-bar-enabled"), Zv = document.getElementById("settings-theme"), Qv = document.getElementById("settings-grid-theme"), $v = document.getElementById("settings-grid-opacity"), ey = document.getElementById("settings-grid-opacity-value"), ty = document.getElementById("settings-grid-spacing"), ny = document.getElementById("settings-grid-labels-visible"), ry = document.getElementById("settings-control-opacity"), iy = document.getElementById("settings-control-opacity-value"), ay = document.getElementById("settings-reset-defaults"), oy = document.getElementById("settings-scale-bar-colour"), sy = document.getElementById("settings-scale-bar-opacity"), cy = document.getElementById("settings-scale-bar-opacity-value"), ly = document.getElementById("settings-scale-bar-size"), uy = document.getElementById("settings-scale-bar-units");
+if (U_ === null || W_ === null) throw Error("The OpenLayers viewer could not be found.");
+if (G_ === null || K_ === null || q_ === null || J_ === null || Y_ === null || X_ === null || Z_ === null || Q_ === null || $_ === null || ev === null || tv === null || rv === null || iv === null || av === null || ov === null || sv === null || cv === null || wv === null || Tv === null || Ev === null || Dv === null || Ov === null || lv === null || uv === null || dv === null || fv === null || pv === null || gv === null || _v === null || vv === null || yv === null || bv === null || xv === null || Sv === null || Cv === null || mv === null || hv === null || kv === null || Av === null || jv === null || Pv === null || Fv === null || Iv === null || Lv === null || Rv === null || zv === null || Bv === null || Vv === null || Hv === null || Uv === null || Wv === null || Gv === null || Kv === null || qv === null || Jv === null || Yv === null || Zv === null || Qv === null || $v === null || ey === null || ty === null || ny === null || ry === null || iy === null || ay === null || Xv === null || oy === null || sy === null || cy === null || ly === null || uy === null || nv === null) throw Error("The OpenLayers viewer controls could not be found.");
+var dy = 0, fy = 0, py = /* @__PURE__ */ new Map(), my = new Wf();
+function hy() {
+	dy += 1, fy += 1;
 }
-function sy(e) {
-	let t = iy.get(e);
-	t !== void 0 && (ay.removeFeature(t.feature), t.card.remove(), iy.delete(e));
+function gy(e) {
+	let t = py.get(e);
+	t !== void 0 && (my.removeFeature(t.feature), t.card.remove(), py.delete(e));
 }
-function cy() {
-	ay.clear(), mv.replaceChildren(), iy.clear();
+function _y() {
+	my.clear(), Cv.replaceChildren(), py.clear();
 }
-function ly(e) {
-	for (let [t, n] of iy) n.layerName === e && sy(t);
+function vy(e) {
+	for (let [t, n] of py) n.layerName === e && gy(t);
 }
-function uy() {
-	if (iy.size <= 1) return;
+function yy() {
+	if (py.size <= 1) return;
 	let e = null, t = -1;
-	for (let [n, r] of iy) r.order > t && (e = n, t = r.order);
-	for (let t of [...iy.keys()]) t !== e && sy(t);
+	for (let [n, r] of py) r.order > t && (e = n, t = r.order);
+	for (let t of [...py.keys()]) t !== e && gy(t);
 }
-function dy() {
-	oy(), cy();
+function by() {
+	hy(), _y();
 }
-var fy = {
+var xy = {
 	dark: "#ffffff",
 	light: "#000000",
 	"high-contrast": "#ffffff"
-}, py = w_({
-	viewerApp: F_,
-	panel: bv,
-	toggle: xv,
-	closeButton: Sv,
-	tabs: Cv,
-	tabPanels: wv,
-	resetDefaultsButton: Xv,
-	themeSelect: Hv,
-	controlOpacityInput: Jv,
-	controlOpacityValue: Yv,
-	annotationInspectionEnabledInput: Tv,
-	multipleAnnotationSelectionInput: Ev,
-	zoomVisibleInput: Dv,
-	zoomLevelVisibleInput: Ov,
-	rotationVisibleInput: kv,
-	graticuleVisibleInput: Av,
-	screenSpaceGraticuleVisibleInput: jv,
-	resetViewVisibleInput: Pv,
-	fullscreenVisibleInput: Fv,
-	mousePositionVisibleInput: Iv,
-	overviewMapVisibleInput: Lv,
-	overviewMapSizeSelect: Rv,
-	mouseWheelZoomSensitivitySelect: zv,
-	zoomButtonStepSelect: Bv,
-	gridThemeSelect: Uv,
-	gridOpacityInput: Wv,
-	gridSpacingSelect: Kv,
-	gridLabelsVisibleInput: qv,
-	scaleBarEnabledInput: Vv,
-	scaleBarColourInput: Zv,
-	scaleBarOpacityInput: Qv,
-	scaleBarSizeSelect: ey,
-	scaleBarUnitsSelect: ty,
-	snapshotVisibleInput: z_,
-	snapshotScaleBarInput: B_,
-	snapshotMetadataInput: V_,
+}, Sy = N_({
+	viewerApp: W_,
+	panel: kv,
+	toggle: Av,
+	closeButton: jv,
+	tabs: Mv,
+	tabPanels: Nv,
+	resetDefaultsButton: ay,
+	themeSelect: Zv,
+	controlOpacityInput: ry,
+	controlOpacityValue: iy,
+	annotationInspectionEnabledInput: Pv,
+	multipleAnnotationSelectionInput: Fv,
+	zoomVisibleInput: Iv,
+	zoomLevelVisibleInput: Lv,
+	rotationVisibleInput: Rv,
+	graticuleVisibleInput: zv,
+	screenSpaceGraticuleVisibleInput: Bv,
+	resetViewVisibleInput: Uv,
+	fullscreenVisibleInput: Wv,
+	mousePositionVisibleInput: Gv,
+	overviewMapVisibleInput: Kv,
+	overviewMapSizeSelect: qv,
+	mouseWheelZoomSensitivitySelect: Jv,
+	zoomButtonStepSelect: Yv,
+	gridThemeSelect: Qv,
+	gridOpacityInput: $v,
+	gridSpacingSelect: ty,
+	gridLabelsVisibleInput: ny,
+	scaleBarEnabledInput: Xv,
+	scaleBarColourInput: oy,
+	scaleBarOpacityInput: sy,
+	scaleBarSizeSelect: ly,
+	scaleBarUnitsSelect: uy,
+	snapshotVisibleInput: J_,
+	snapshotScaleBarInput: Y_,
+	snapshotMetadataInput: X_,
 	onAnnotationInspectionChange() {
-		Tv.checked || dy();
+		Pv.checked || by();
 	},
 	onMultipleAnnotationSelectionChange() {
-		oy(), Ev.checked || uy();
+		hy(), Fv.checked || yy();
 	},
 	onThemeChange() {
-		Zv.value = fy[Hv.value] ?? fy.dark, Vb.updateColour(), Vb.updateOpacity(), qb.updateAppearance();
+		oy.value = xy[Zv.value] ?? xy.dark, Xb.updateColour(), Xb.updateOpacity(), nx.updateAppearance();
 	},
 	onControlVisibilityChange() {
-		Zb();
+		ox();
 	},
 	onReset() {
-		Qb();
+		sx();
 	}
 });
-py.load(), py.updateAppearance();
-var my = y_({
-	panel: J_,
-	toggle: Y_,
-	list: X_,
-	getSlideLayer: () => bb,
-	getCurrentSlidePath: () => by,
-	getOverlayLayers: () => xy,
-	onRemoveLayer: (e) => lx(e),
+Sy.load(), Sy.updateAppearance();
+var Cy = O_({
+	panel: rv,
+	toggle: iv,
+	list: av,
+	getSlideLayer: () => kb,
+	getCurrentSlidePath: () => ky,
+	getOverlayLayers: () => Ay,
+	onRemoveLayer: (e) => vx(e),
 	onOpen() {
-		gb.setOpen(!1), _b.setOpen(!1);
+		Tb.setOpen(!1), Eb.setOpen(!1);
 	}
-}), hy = JSON.parse(P_.dataset.layers ?? "[]"), gy = null, _y = Date.now(), vy = Date.now(), yy = null, by = null, xy = {}, Sy = /* @__PURE__ */ new Map(), Cy = /* @__PURE__ */ new Set(), wy = /* @__PURE__ */ new Map(), Ty = /* @__PURE__ */ new Map(), Ey = /* @__PURE__ */ new Map(), Dy = /* @__PURE__ */ new Map(), Oy = /* @__PURE__ */ new Map(), ky = "type", Ay = null, jy = null, My = "automatic", Ny = "viridis", Py = [], Fy = /* @__PURE__ */ new Map(), Iy = !1;
-function Ly() {
+}), wy = JSON.parse(U_.dataset.layers ?? "[]"), Ty = null, Ey = Date.now(), Dy = Date.now(), Oy = null, ky = null, Ay = {}, jy = /* @__PURE__ */ new Map(), My = /* @__PURE__ */ new Set(), Ny = /* @__PURE__ */ new Map(), Py = /* @__PURE__ */ new Map(), Fy = /* @__PURE__ */ new Map(), Iy = /* @__PURE__ */ new Map(), Ly = /* @__PURE__ */ new Map(), Ry = "type", zy = null, By = null, Vy = "automatic", Hy = "viridis", Uy = [], Wy = /* @__PURE__ */ new Map(), Gy = !1;
+function Ky() {
 	let e = /* @__PURE__ */ new Set();
-	for (let t of Ey.values()) for (let n of t) e.add(n);
+	for (let t of Fy.values()) for (let n of t) e.add(n);
 	return [...e];
 }
-function Ry(e = My) {
+function qy(e = Vy) {
 	return e === "automatic" || e === "custom" ? null : e;
 }
-function zy() {
-	return [...Ey.entries()].map(([e, t]) => ({
+function Jy() {
+	return [...Fy.entries()].map(([e, t]) => ({
 		layerName: e,
 		annotationTypes: t
 	}));
 }
-function By() {
-	for (let [e, t] of Ey) if (t.length > 0) return {
+function Yy() {
+	for (let [e, t] of Fy) if (t.length > 0) return {
 		layerName: e,
 		annotationType: t[0]
 	};
 	return null;
 }
-async function Vy() {
-	let e = [...Cy];
+async function Xy() {
+	let e = [...My];
 	if (e.length === 0) return [];
-	let t = await Promise.all(e.map((e) => cg(e))), n = t[0].filter((e) => !["type", "class"].includes(e.toLowerCase()) && t.slice(1).every((t) => t.includes(e))), r = [];
+	let t = await Promise.all(e.map((e) => lg(e))), n = t[0].filter((e) => !["type", "class"].includes(e.toLowerCase()) && t.slice(1).every((t) => t.includes(e))), r = [];
 	for (let t of n) {
-		let n = M_((await Promise.all(e.map((e) => lg(e, t)))).flat());
-		n !== null && (Fy.set(t, n), r.push(t));
+		let n = V_((await Promise.all(e.map((e) => ug(e, t)))).flat());
+		n !== null && (Wy.set(t, n), r.push(t));
 	}
 	return r.sort();
 }
-function Hy(e) {
-	let t = Fy.get(e);
+function Zy(e) {
+	let t = Wy.get(e);
 	if (t === void 0) throw Error(`Annotation property range is not available: ${e}`);
 	let [n, r] = t;
 	return n === r ? [n, n + 1] : t;
 }
-async function Uy(e) {
-	let t = Ty.get(e);
+async function Qy(e) {
+	let t = Py.get(e);
 	if (t === void 0) throw Error(`Annotation colours are not available for layer: ${e}`);
-	await hg(e), await dg("type", e), await pg(null, e), await ag(t, e);
+	await gg(e), await fg("type", e), await mg(null, e), await og(t, e);
 }
-async function Wy({ refresh: e = !0 } = {}) {
-	await Promise.all([...Cy].map((e) => Uy(e))), ky = "type", Ay = null, jy = null, await rb({ refresh: e });
+async function $y({ refresh: e = !0 } = {}) {
+	await Promise.all([...My].map((e) => Qy(e))), Ry = "type", zy = null, By = null, await fb({ refresh: e });
 }
-async function Gy() {
-	await hg(), await dg("type"), await pg(null);
+async function eb() {
+	await gg(), await fg("type"), await mg(null);
 }
-async function Ky(e, { refresh: t = !0 } = {}) {
-	let n = Hy(e);
-	await Promise.all([...Cy].map(async (t) => {
-		await hg(t), await dg(e, t), await fg(Ny, t), await pg(n, t);
-	})), ky = "property", Ay = e, jy = null, await rb({ refresh: t });
+async function tb(e, { refresh: t = !0 } = {}) {
+	let n = Zy(e);
+	await Promise.all([...My].map(async (t) => {
+		await gg(t), await fg(e, t), await pg(Hy, t), await mg(n, t);
+	})), Ry = "property", zy = e, By = null, await fb({ refresh: t });
 }
-async function qy(e, t, n, { refresh: r = !0 } = {}) {
-	let i = Hy(n);
-	await Promise.all([...Cy].map((e) => Uy(e))), await mg(t, n, Ny, i, e), ky = "secondary", Ay = n, jy = {
+async function nb(e, t, n, { refresh: r = !0 } = {}) {
+	let i = Zy(n);
+	await Promise.all([...My].map((e) => Qy(e))), await hg(t, n, Hy, i, e), Ry = "secondary", zy = n, By = {
 		layerName: e,
 		annotationType: t
-	}, await rb({ refresh: r });
+	}, await fb({ refresh: r });
 }
-async function Jy({ refresh: e = !0 } = {}) {
-	if (Cy.size === 0) await Gy(), Py = [], Fy.clear(), ky = "type", Ay = null, jy = null, _b.render();
+async function rb({ refresh: e = !0 } = {}) {
+	if (My.size === 0) await eb(), Uy = [], Wy.clear(), Ry = "type", zy = null, By = null, Eb.render();
 	else {
-		if (Py = [], Fy.clear(), _b.render(), Py = await Vy(), ky === "property" && (Ay === null || !Py.includes(Ay) ? await Wy({ refresh: e }) : await Ky(Ay, { refresh: e })), ky === "secondary") {
-			let t = jy, n = t === null ? void 0 : Ey.get(t.layerName);
-			t === null || n === void 0 || !n.some((e) => Object.is(e, t.annotationType)) || Ay === null || !Py.includes(Ay) ? await Wy({ refresh: e }) : await qy(t.layerName, t.annotationType, Ay, { refresh: e });
+		if (Uy = [], Wy.clear(), Eb.render(), Uy = await Xy(), Ry === "property" && (zy === null || !Uy.includes(zy) ? await $y({ refresh: e }) : await tb(zy, { refresh: e })), Ry === "secondary") {
+			let t = By, n = t === null ? void 0 : Fy.get(t.layerName);
+			t === null || n === void 0 || !n.some((e) => Object.is(e, t.annotationType)) || zy === null || !Uy.includes(zy) ? await $y({ refresh: e }) : await nb(t.layerName, t.annotationType, zy, { refresh: e });
 		}
-		_b.render();
+		Eb.render();
 	}
 }
-async function Yy(e, { refresh: t = !0 } = {}) {
-	let n = await sg(Ly(), Ry(e)), r = [];
-	for (let [e, t] of Ey) {
-		let i = Ty.get(e);
+async function ib(e, { refresh: t = !0 } = {}) {
+	let n = await cg(Ky(), qy(e)), r = [];
+	for (let [e, t] of Fy) {
+		let i = Py.get(e);
 		if (i === void 0) continue;
-		let a = Oy.get(e), o = new Map(i);
+		let a = Ly.get(e), o = new Map(i);
 		for (let e of t) {
 			let t = n.get(e);
 			if (t === void 0) continue;
@@ -18681,34 +18792,34 @@ async function Yy(e, { refresh: t = !0 } = {}) {
 		});
 	}
 	try {
-		await Promise.all(r.map(({ layerName: e, updatedColours: t }) => ag(t, e)));
+		await Promise.all(r.map(({ layerName: e, updatedColours: t }) => og(t, e)));
 	} catch (e) {
-		throw await Promise.allSettled(r.map(({ layerName: e, previousColours: t }) => ag(t, e))), e;
+		throw await Promise.allSettled(r.map(({ layerName: e, previousColours: t }) => og(t, e))), e;
 	}
-	for (let { layerName: e, updatedColours: t } of r) Ty.set(e, t);
+	for (let { layerName: e, updatedColours: t } of r) Py.set(e, t);
 	for (let [e, t] of n) {
-		let n = wy.get(e);
-		wy.set(e, [
+		let n = Ny.get(e);
+		Ny.set(e, [
 			t[0],
 			t[1],
 			t[2],
 			n?.[3] ?? t[3] ?? 1
 		]);
 	}
-	My = e, t && eb();
+	Vy = e, t && lb();
 }
-async function Xy(e) {
+async function ab(e) {
 	let t;
 	try {
 		t = JSON.parse(await e.text());
 	} catch {
 		throw Error("Annotation colour file is not valid JSON.");
 	}
-	let { colorDict: n, layerColorDicts: r } = O_(t), i = [];
-	for (let [e, t] of Ey) {
-		let a = Ty.get(e);
+	let { colorDict: n, layerColorDicts: r } = L_(t), i = [];
+	for (let [e, t] of Fy) {
+		let a = Py.get(e);
 		if (a === void 0) continue;
-		let o = k_(a, t, n, r[e] ?? {});
+		let o = R_(a, t, n, r[e] ?? {});
 		i.push({
 			layerName: e,
 			previousColours: new Map(a),
@@ -18716,19 +18827,19 @@ async function Xy(e) {
 		});
 	}
 	try {
-		await Promise.all(i.map(({ layerName: e, updatedColours: t }) => ag(t, e)));
+		await Promise.all(i.map(({ layerName: e, updatedColours: t }) => og(t, e)));
 	} catch (e) {
-		throw await Promise.allSettled(i.map(({ layerName: e, previousColours: t }) => ag(t, e))), e;
+		throw await Promise.allSettled(i.map(({ layerName: e, previousColours: t }) => og(t, e))), e;
 	}
-	for (let { layerName: e, updatedColours: t } of i) Ty.set(e, t);
-	My = "custom", eb();
+	for (let { layerName: e, updatedColours: t } of i) Py.set(e, t);
+	Vy = "custom", lb();
 }
-function Zy() {
+function ob() {
 	let e = /* @__PURE__ */ new Map(), t = {};
-	for (let [n, r] of Ey) {
-		let i = Ty.get(n);
+	for (let [n, r] of Fy) {
+		let i = Py.get(n);
 		if (i !== void 0) {
-			t[n] = A_(i, r).color_dict;
+			t[n] = z_(i, r).color_dict;
 			for (let t of r) {
 				if (e.has(t)) continue;
 				let n = i.get(t);
@@ -18736,27 +18847,27 @@ function Zy() {
 			}
 		}
 	}
-	let n = A_(e, Ly());
+	let n = z_(e, Ky());
 	n.layer_color_dicts = t;
 	let r = `${JSON.stringify(n, null, 4)}\n`, i = new Blob([r], { type: "application/json" }), a = URL.createObjectURL(i), o = document.createElement("a");
 	o.href = a, o.download = "annotation_config.json", document.body.appendChild(o), o.click(), o.remove(), URL.revokeObjectURL(a);
 }
-function Qy(e, t, n) {
+function sb(e, t, n) {
 	let r = new Map(t.map((e) => [e, !0])), i = new Map(t.map((e) => [e, n.get(e)?.[3] ?? 1]));
-	Ty.set(e, n), Dy.set(e, r), Oy.set(e, i);
+	Py.set(e, n), Iy.set(e, r), Ly.set(e, i);
 }
-function $y(e) {
-	Ty.delete(e), Dy.delete(e), Oy.delete(e);
+function cb(e) {
+	Py.delete(e), Iy.delete(e), Ly.delete(e);
 }
-function eb(e = null) {
-	vy += 1;
-	for (let t of Cy) {
+function lb(e = null) {
+	Dy += 1;
+	for (let t of My) {
 		if (t === e) continue;
-		let n = xy[t];
+		let n = Ay[t];
 		if (n === void 0) continue;
 		let r = new gp({
-			url: `/tileserver/layer/${encodeURIComponent(t)}/${gy}/zoomify/{TileGroup}/{z}-{x}-{y}@1x.jpg?v=${vy}`,
-			size: yy.slide_dimensions,
+			url: `/tileserver/layer/${encodeURIComponent(t)}/${Ty}/zoomify/{TileGroup}/{z}-{x}-{y}@1x.jpg?v=${Dy}`,
+			size: Oy.slide_dimensions,
 			crossOrigin: "anonymous",
 			zDirection: -1
 		});
@@ -18764,25 +18875,25 @@ function eb(e = null) {
 	}
 	$.render();
 }
-function tb(e, t) {
-	return ky === "secondary" && jy !== null ? e === jy.layerName && Object.is(t, jy.annotationType) : Dy.get(e)?.get(t) ?? !0;
+function ub(e, t) {
+	return Ry === "secondary" && By !== null ? e === By.layerName && Object.is(t, By.annotationType) : Iy.get(e)?.get(t) ?? !0;
 }
-async function nb(e, { refresh: t = !0 } = {}) {
-	if (!Cy.has(e)) return;
-	let n = Ey.get(e) ?? [], r = Dy.get(e);
+async function db(e, { refresh: t = !0 } = {}) {
+	if (!My.has(e)) return;
+	let n = Fy.get(e) ?? [], r = Iy.get(e);
 	if (r === void 0) throw Error(`Annotation visibility is not available for layer: ${e}`);
-	await ig(j_(n, ky === "secondary" ? new Map(n.map((t) => [t, tb(e, t)])) : r), e), t && eb();
+	await ag(B_(n, Ry === "secondary" ? new Map(n.map((t) => [t, ub(e, t)])) : r), e), t && lb();
 }
-async function rb({ refresh: e = !0 } = {}) {
-	await Promise.all([...Cy].map((e) => nb(e, { refresh: !1 }))), e && eb();
+async function fb({ refresh: e = !0 } = {}) {
+	await Promise.all([...My].map((e) => db(e, { refresh: !1 }))), e && lb();
 }
-async function ib(e) {
-	let [t, n] = e, r = [...Cy].filter((e) => xy[e]?.getVisible() !== !1).sort((e, t) => (xy[t]?.getZIndex() ?? 0) - (xy[e]?.getZIndex() ?? 0));
+async function pb(e) {
+	let [t, n] = e, r = [...My].filter((e) => Ay[e]?.getVisible() !== !1).sort((e, t) => (Ay[t]?.getZIndex() ?? 0) - (Ay[e]?.getZIndex() ?? 0));
 	for (let e of r) {
-		let r = await ug(e, t, -n, { details: !0 });
+		let r = await dg(e, t, -n, { details: !0 });
 		if (Object.keys(r).length !== 0) {
 			if (r.id === void 0 || r.geometry === void 0 || r.properties === void 0) throw Error("Annotation inspection response is incomplete.");
-			if (r.properties.type === void 0 || tb(e, r.properties.type)) return {
+			if (r.properties.type === void 0 || ub(e, r.properties.type)) return {
 				layerName: e,
 				annotationId: r.id,
 				geometry: r.geometry,
@@ -18792,7 +18903,7 @@ async function ib(e) {
 	}
 	return null;
 }
-function ab(e) {
+function mb(e) {
 	return {
 		box: "Bounding box (px)",
 		centroid: "Centroid (px)",
@@ -18800,7 +18911,7 @@ function ab(e) {
 		type: "Type"
 	}[e] ?? e;
 }
-function ob(e, t) {
+function hb(e, t) {
 	if (e === "prob" && typeof t == "number") return `${t.toFixed(4)} (${(t * 100).toFixed(2)}%)`;
 	if (e === "centroid" && Array.isArray(t) && t.length >= 2) {
 		let [e, n] = t;
@@ -18808,11 +18919,11 @@ function ob(e, t) {
 	}
 	return e === "box" && Array.isArray(t) && t.length === 4 ? `x: ${t[0]}–${t[2]}, y: ${t[1]}–${t[3]}` : Array.isArray(t) ? t.join(", ") : typeof t == "number" && !Number.isInteger(t) ? t.toFixed(4) : typeof t == "object" && t ? JSON.stringify(t) : String(t);
 }
-function sb(e, t, n) {
-	let r = Math.max(8, F_.clientWidth - e.offsetWidth - 8), i = Math.max(8, F_.clientHeight - e.offsetHeight - 8);
+function gb(e, t, n) {
+	let r = Math.max(8, W_.clientWidth - e.offsetWidth - 8), i = Math.max(8, W_.clientHeight - e.offsetHeight - 8);
 	e.style.left = `${Math.min(Math.max(t, 8), r)}px`, e.style.top = `${Math.min(Math.max(n, 8), i)}px`;
 }
-function cb(e, t) {
+function _b(e, t) {
 	let n = !1, r = 0, i = 0;
 	t.addEventListener("pointerdown", (a) => {
 		if (a.target.closest("button") !== null) return;
@@ -18821,15 +18932,15 @@ function cb(e, t) {
 		n = !0, r = a.clientX - o.left, i = a.clientY - o.top, t.setPointerCapture(a.pointerId), e.classList.add("dragging");
 	}), t.addEventListener("pointermove", (t) => {
 		if (!n) return;
-		let a = F_.getBoundingClientRect();
-		sb(e, t.clientX - a.left - r, t.clientY - a.top - i);
+		let a = W_.getBoundingClientRect();
+		gb(e, t.clientX - a.left - r, t.clientY - a.top - i);
 	});
 	let a = () => {
 		n = !1, e.classList.remove("dragging");
 	};
 	t.addEventListener("pointerup", a), t.addEventListener("pointercancel", a);
 }
-function lb(e) {
+function vb(e) {
 	let t = new pa().readFeature({
 		type: "Feature",
 		geometry: e.geometry,
@@ -18838,7 +18949,7 @@ function lb(e) {
 	if (n === void 0) throw Error("Annotation geometry is not available.");
 	return n.scale(1, -1, [0, 0]), t;
 }
-function ub(e, t) {
+function yb(e, t) {
 	let n = document.createElement("aside");
 	n.className = "annotation-inspector";
 	let r = document.createElement("div");
@@ -18855,134 +18966,134 @@ function ub(e, t) {
 		let t = document.createElement("div");
 		t.className = "annotation-inspector-property";
 		let r = document.createElement("div");
-		r.className = "annotation-inspector-property-name", r.textContent = ab(e);
+		r.className = "annotation-inspector-property-name", r.textContent = mb(e);
 		let i = document.createElement("div");
-		i.className = "annotation-inspector-property-value", i.textContent = ob(e, n), t.append(r, i), s.appendChild(t);
+		i.className = "annotation-inspector-property-value", i.textContent = hb(e, n), t.append(r, i), s.appendChild(t);
 	}
 	return n.append(r, s), a.addEventListener("click", () => {
-		sy(e);
-	}), cb(n, r), n;
+		gy(e);
+	}), _b(n, r), n;
 }
-function db(e, t, n) {
-	let r = JSON.stringify([e.layerName, String(e.annotationId)]), i = Ev.checked;
-	i || cy();
-	let a = iy.get(r), o = P_.getBoundingClientRect(), s = F_.getBoundingClientRect();
+function bb(e, t, n) {
+	let r = JSON.stringify([e.layerName, String(e.annotationId)]), i = Fv.checked;
+	i || _y();
+	let a = py.get(r), o = U_.getBoundingClientRect(), s = W_.getBoundingClientRect();
 	if (a !== void 0) {
-		a.order = n, iy.delete(r), iy.set(r, a), mv.appendChild(a.card), sb(a.card, o.left - s.left + t[0] + 12, o.top - s.top + t[1] + 12);
+		a.order = n, py.delete(r), py.set(r, a), Cv.appendChild(a.card), gb(a.card, o.left - s.left + t[0] + 12, o.top - s.top + t[1] + 12);
 		return;
 	}
-	let c = lb(e), l = ub(r, e), u = i ? iy.size * 18 : 0;
-	iy.set(r, {
+	let c = vb(e), l = yb(r, e), u = i ? py.size * 18 : 0;
+	py.set(r, {
 		layerName: e.layerName,
 		feature: c,
 		card: l,
 		order: n
-	}), ay.addFeature(c), mv.appendChild(l), sb(l, o.left - s.left + t[0] + 12 + u, o.top - s.top + t[1] + 12 + u);
+	}), my.addFeature(c), Cv.appendChild(l), gb(l, o.left - s.left + t[0] + 12 + u, o.top - s.top + t[1] + 12 + u);
 }
-var fb = await Qh("slide"), pb = await Qh("overlay"), mb = pb.config?.color_dict ?? {}, hb = pb.config?.layer_color_dicts ?? {}, gb = v_({
-	panel: G_,
-	toggle: K_,
-	container: q_,
-	configuredSlides: fb,
-	configuredOverlays: pb,
-	getCurrentSlidePath: () => by,
-	hasSlide: () => yy !== null,
-	hasOverlays: () => Object.keys(xy).length > 0,
-	onSlideSelected: (e) => ox(e),
-	onOverlaySelected: (e) => cx(e),
-	onClearSlide: () => ix(),
-	onClearOverlays: () => tx(),
+var xb = await Qh("slide"), Sb = await Qh("overlay"), Cb = Sb.config?.color_dict ?? {}, wb = Sb.config?.layer_color_dicts ?? {}, Tb = D_({
+	panel: ev,
+	toggle: tv,
+	container: nv,
+	configuredSlides: xb,
+	configuredOverlays: Sb,
+	getCurrentSlidePath: () => ky,
+	hasSlide: () => Oy !== null,
+	hasOverlays: () => Object.keys(Ay).length > 0,
+	onSlideSelected: (e) => hx(e),
+	onOverlaySelected: (e) => _x(e),
+	onClearSlide: () => px(),
+	onClearOverlays: () => ux(),
 	onOpen() {
-		my.setOpen(!1), _b.setOpen(!1);
+		Cy.setOpen(!1), Eb.setOpen(!1);
 	}
-}), _b = x_({
-	panel: Z_,
-	toggle: Q_,
-	list: $_,
-	colourBySelect: ev,
-	paletteField: tv,
-	paletteSelect: nv,
-	colourMapField: rv,
-	colourMapSelect: iv,
-	secondaryTypeField: av,
-	secondaryTypeSelect: ov,
-	propertyField: sv,
-	propertySelect: cv,
-	propertyLegend: lv,
-	propertyLegendCaption: uv,
-	propertyMin: dv,
-	propertyMax: fv,
-	linkOpacityInput: pv,
-	selectAllButton: hv,
-	deselectAllButton: gv,
-	importButton: _v,
-	importInput: vv,
-	exportButton: yv,
-	getAnnotationGroups: zy,
-	getAnnotationTypes: Ly,
-	getDisplayMode: () => ky,
-	getPalette: () => My,
-	getColourMap: () => Ny,
-	getAnnotationProperties: () => Py,
-	getAnnotationProperty: () => Ay,
-	getSecondaryType: () => jy,
-	getPropertyRange: () => Ay === null ? null : Fy.get(Ay) ?? null,
-	getAnnotationColour: (e, t) => Ty.get(e)?.get(t) ?? [
+}), Eb = A_({
+	panel: ov,
+	toggle: sv,
+	list: cv,
+	colourBySelect: lv,
+	paletteField: uv,
+	paletteSelect: dv,
+	colourMapField: fv,
+	colourMapSelect: pv,
+	secondaryTypeField: mv,
+	secondaryTypeSelect: hv,
+	propertyField: gv,
+	propertySelect: _v,
+	propertyLegend: vv,
+	propertyLegendCaption: yv,
+	propertyMin: bv,
+	propertyMax: xv,
+	linkOpacityInput: Sv,
+	selectAllButton: wv,
+	deselectAllButton: Tv,
+	importButton: Ev,
+	importInput: Dv,
+	exportButton: Ov,
+	getAnnotationGroups: Jy,
+	getAnnotationTypes: Ky,
+	getDisplayMode: () => Ry,
+	getPalette: () => Vy,
+	getColourMap: () => Hy,
+	getAnnotationProperties: () => Uy,
+	getAnnotationProperty: () => zy,
+	getSecondaryType: () => By,
+	getPropertyRange: () => zy === null ? null : Wy.get(zy) ?? null,
+	getAnnotationColour: (e, t) => Py.get(e)?.get(t) ?? [
 		0,
 		0,
 		0,
 		1
 	],
-	isAnnotationTypeVisible: (e, t) => Dy.get(e)?.get(t) ?? !0,
-	getAnnotationOpacity: (e, t) => Oy.get(e)?.get(t) ?? 1,
-	getOpacityLinked: () => Iy,
+	isAnnotationTypeVisible: (e, t) => Iy.get(e)?.get(t) ?? !0,
+	getAnnotationOpacity: (e, t) => Ly.get(e)?.get(t) ?? 1,
+	getOpacityLinked: () => Gy,
 	async onPaletteChange(e) {
-		await Yy(e);
+		await ib(e);
 	},
 	async onColourMapChange(e) {
-		let t = Ny;
-		Ny = e;
+		let t = Hy;
+		Hy = e;
 		try {
-			if (ky === "property") {
-				if (Ay === null) throw Error("No annotation property is selected.");
-				await Ky(Ay);
+			if (Ry === "property") {
+				if (zy === null) throw Error("No annotation property is selected.");
+				await tb(zy);
 				return;
 			}
-			if (ky === "secondary") {
-				if (Ay === null || jy === null) throw Error("Class + Property selection is not available.");
-				await qy(jy.layerName, jy.annotationType, Ay);
+			if (Ry === "secondary") {
+				if (zy === null || By === null) throw Error("Class + Property selection is not available.");
+				await nb(By.layerName, By.annotationType, zy);
 			}
 		} catch (e) {
-			throw Ny = t, e;
+			throw Hy = t, e;
 		}
 	},
 	async onDisplayModeChange(e) {
 		if (e === "type") {
-			await Wy();
+			await $y();
 			return;
 		}
-		let t = Ay ?? Py[0];
+		let t = zy ?? Uy[0];
 		if (t === void 0) throw Error("No annotation properties are available.");
-		if (e === "property") await Ky(t);
+		if (e === "property") await tb(t);
 		else if (e === "secondary") {
-			let e = jy ?? By();
+			let e = By ?? Yy();
 			if (e === null) throw Error("No annotation classes are available.");
-			await qy(e.layerName, e.annotationType, t);
+			await nb(e.layerName, e.annotationType, t);
 		} else throw Error(`Unknown annotation display mode: ${e}`);
 	},
 	async onPropertyChange(e) {
-		if (ky === "secondary") {
-			if (jy === null) throw Error("No secondary annotation class is selected.");
-			await qy(jy.layerName, jy.annotationType, e);
-		} else await Ky(e);
+		if (Ry === "secondary") {
+			if (By === null) throw Error("No secondary annotation class is selected.");
+			await nb(By.layerName, By.annotationType, e);
+		} else await tb(e);
 	},
 	async onSecondaryTypeChange(e, t) {
-		let n = Ay ?? Py[0];
+		let n = zy ?? Uy[0];
 		if (n === void 0) throw Error("No annotation properties are available.");
-		await qy(e, t, n);
+		await nb(e, t, n);
 	},
 	async onColourChange(e, t, n) {
-		let r = Ng(n), i = Ty.get(e);
+		let r = Pg(n), i = Py.get(e);
 		if (i === void 0) throw Error(`Annotation colours are not available for layer: ${e}`);
 		let a = i.get(t)?.[3] ?? 1, o = new Map(i);
 		o.set(t, [
@@ -18990,24 +19101,24 @@ var fb = await Qh("slide"), pb = await Qh("overlay"), mb = pb.config?.color_dict
 			r.g / 255,
 			r.b / 255,
 			a
-		]), await ag(o, e), Ty.set(e, o), My = "custom", eb();
+		]), await og(o, e), Py.set(e, o), Vy = "custom", lb();
 	},
 	async onVisibilityChange(e, t, n) {
-		let r = Dy.get(e);
+		let r = Iy.get(e);
 		if (r === void 0) throw Error(`Annotation visibility is not available for layer: ${e}`);
 		let i = r.get(t) ?? !0;
 		r.set(t, n);
 		try {
-			await nb(e);
+			await db(e);
 		} catch (e) {
 			throw r.set(t, i), e;
 		}
 	},
 	async onOpacityChange(e, t, n) {
 		let r = [], i = (e, t) => {
-			let i = Oy.get(e);
+			let i = Ly.get(e);
 			if (i === void 0) throw Error(`Annotation opacity is not available for layer: ${e}`);
-			let a = Ty.get(e);
+			let a = Py.get(e);
 			if (a === void 0) throw Error(`Annotation colours are not available for layer: ${e}`);
 			let o = new Map(i), s = new Map(i), c = new Map(a);
 			for (let e of t) {
@@ -19027,60 +19138,60 @@ var fb = await Qh("slide"), pb = await Qh("overlay"), mb = pb.config?.color_dict
 				updatedColours: c
 			});
 		};
-		if (Iy) for (let e of Cy) i(e, Ey.get(e) ?? []);
+		if (Gy) for (let e of My) i(e, Fy.get(e) ?? []);
 		else i(e, [t]);
 		try {
-			await Promise.all(r.map(({ layerName: e, updatedOpacities: t }) => og(t, e)));
+			await Promise.all(r.map(({ layerName: e, updatedOpacities: t }) => sg(t, e)));
 		} catch (e) {
-			throw await Promise.allSettled(r.map(({ layerName: e, previousOpacities: t }) => og(t, e))), e;
+			throw await Promise.allSettled(r.map(({ layerName: e, previousOpacities: t }) => sg(t, e))), e;
 		}
-		for (let { layerName: e, updatedOpacities: t, updatedColours: n } of r) Oy.set(e, t), Ty.set(e, n);
-		eb();
+		for (let { layerName: e, updatedOpacities: t, updatedColours: n } of r) Ly.set(e, t), Py.set(e, n);
+		lb();
 	},
 	async onOpacityLinkChange(e) {
-		Iy = e;
+		Gy = e;
 	},
 	async onSetAllVisibility(e) {
 		let t = /* @__PURE__ */ new Map();
-		for (let n of Cy) {
-			let r = Dy.get(n);
+		for (let n of My) {
+			let r = Iy.get(n);
 			if (r === void 0) throw Error(`Annotation visibility is not available for layer: ${n}`);
 			t.set(n, new Map(r));
-			let i = Ey.get(n) ?? [];
+			let i = Fy.get(n) ?? [];
 			for (let t of i) r.set(t, e);
 		}
 		try {
-			await Promise.all([...Cy].map((e) => nb(e, { refresh: !1 })));
+			await Promise.all([...My].map((e) => db(e, { refresh: !1 })));
 		} catch (e) {
-			for (let [e, n] of t) Dy.set(e, n);
-			throw await Promise.allSettled([...Cy].map((e) => nb(e, { refresh: !1 }))), eb(), e;
+			for (let [e, n] of t) Iy.set(e, n);
+			throw await Promise.allSettled([...My].map((e) => db(e, { refresh: !1 }))), lb(), e;
 		}
-		eb();
+		lb();
 	},
 	async onImport(e) {
-		await Xy(e);
+		await ab(e);
 	},
 	onExport() {
-		Zy();
+		ob();
 	},
 	onOpen() {
-		gb.setOpen(!1), my.setOpen(!1);
+		Tb.setOpen(!1), Cy.setOpen(!1);
 	}
 });
-gb.setOpen(!0);
-var vb = new URLSearchParams(window.location.search).get("slide") ?? (hy.length === 0 ? fb.files[0]?.path ?? null : null);
-if (vb !== null) {
-	by = vb, gy = await Xh();
-	let e = await Zh(vb);
-	yy = e, gb.setSlide(vb), gb.updateOverlaySelect(), hy = [{
+Tb.setOpen(!0);
+var Db = new URLSearchParams(window.location.search).get("slide") ?? (wy.length === 0 ? xb.files[0]?.path ?? null : null);
+if (Db !== null) {
+	ky = Db, Ty = await Xh();
+	let e = await Zh(Db);
+	Oy = e, Tb.setSlide(Db), Tb.updateOverlaySelect(), wy = [{
 		name: "slide",
-		url: `/tileserver/layer/slide/${gy}/zoomify/{TileGroup}/{z}-{x}-{y}@1x.jpg?v=${_y}`,
+		url: `/tileserver/layer/slide/${Ty}/zoomify/{TileGroup}/{z}-{x}-{y}@1x.jpg?v=${Ey}`,
 		size: e.slide_dimensions,
 		mpp: e.mpp[0]
 	}];
-} else hy.length === 0 && (gy = await Xh());
-gb.updateActionState();
-var yb = hy.map((e) => {
+} else wy.length === 0 && (Ty = await Xh());
+Tb.updateActionState();
+var Ob = wy.map((e) => {
 	let t = new gp({
 		url: e.url,
 		size: e.size,
@@ -19091,37 +19202,37 @@ var yb = hy.map((e) => {
 		title: e.name,
 		source: t
 	});
-}), bb = yb[0];
-bb === void 0 && (bb = new Cs({ title: "slide" }), yb.push(bb)), bb.setZIndex(0);
-var xb = bb.getSource(), Sb, Cb, wb;
-if (xb !== null) {
-	let e = xb.getTileGrid();
-	Sb = e.getResolutions(), Cb = e.getExtent(), wb = new Zt({
+}), kb = Ob[0];
+kb === void 0 && (kb = new Cs({ title: "slide" }), Ob.push(kb)), kb.setZIndex(0);
+var Ab = kb.getSource(), jb, Mb, Nb;
+if (Ab !== null) {
+	let e = Ab.getTileGrid();
+	jb = e.getResolutions(), Mb = e.getExtent(), Nb = new Zt({
 		code: "ZoomifyProjection",
 		units: "pixels",
-		extent: Cb,
-		metersPerUnit: hy[0].mpp * 1e-6,
+		extent: Mb,
+		metersPerUnit: wy[0].mpp * 1e-6,
 		getPointResolution(e) {
 			return e;
 		}
 	});
-} else Sb = [1], Cb = [
+} else jb = [1], Mb = [
 	0,
 	-1,
 	1,
 	0
-], wb = new Zt({
+], Nb = new Zt({
 	code: "ZoomifyProjectionEmpty",
 	units: "pixels",
-	extent: Cb,
+	extent: Mb,
 	metersPerUnit: 1,
 	getPointResolution(e) {
 		return e;
 	}
 });
-var Tb = .1;
-function Eb(e) {
-	let t = e[2] - e[0], n = e[3] - e[1], r = t * Tb, i = n * Tb;
+var Pb = .1;
+function Fb(e) {
+	let t = e[2] - e[0], n = e[3] - e[1], r = t * Pb, i = n * Pb;
 	return [
 		e[0] - r,
 		e[1] - i,
@@ -19129,55 +19240,55 @@ function Eb(e) {
 		e[3] + i
 	];
 }
-ir(wb);
-var Db = new ds({
-	projection: wb,
-	resolutions: Sb,
-	extent: Eb(Cb),
+ir(Nb);
+var Ib = new ds({
+	projection: Nb,
+	resolutions: jb,
+	extent: Fb(Mb),
 	constrainOnlyCenter: !0,
 	smoothExtentConstraint: !0,
 	smoothResolutionConstraint: !1,
 	center: [.5, -.5],
-	resolution: Sb[0]
+	resolution: jb[0]
 }), $ = new Nf({
-	target: P_,
-	layers: yb,
-	view: Db,
+	target: U_,
+	layers: Ob,
+	view: Ib,
 	controls: Le({
 		zoom: !1,
 		rotate: !1
 	}),
 	interactions: Cf({ mouseWheelZoom: !1 })
-}), Ob = null;
-async function kb(e) {
-	e_(e, Cy, Ey);
+}), Lb = null;
+async function Rb(e) {
+	l_(e, My, Fy);
 	for (let t of e.layers) {
 		let e = new Map(t.types.map((e) => [e.annotationType, [...e.colour]])), n = new Map(t.types.map((e) => [e.annotationType, e.visible])), r = new Map(t.types.map((e) => [e.annotationType, e.opacity]));
-		Ty.set(t.name, e), Dy.set(t.name, n), Oy.set(t.name, r), await og(r, t.name);
+		Py.set(t.name, e), Iy.set(t.name, n), Ly.set(t.name, r), await sg(r, t.name);
 	}
-	if (My = "custom", Ny = e.colourMap, e.displayMode === "type") await Wy({ refresh: !1 });
-	else if (e.displayMode === "property") await Ky(e.property, { refresh: !1 });
+	if (Vy = "custom", Hy = e.colourMap, e.displayMode === "type") await $y({ refresh: !1 });
+	else if (e.displayMode === "property") await tb(e.property, { refresh: !1 });
 	else {
 		let t = e.secondarySelection;
-		await qy(t.layerName, t.annotationType, e.property, { refresh: !1 });
+		await nb(t.layerName, t.annotationType, e.property, { refresh: !1 });
 	}
-	eb(), _b.render();
+	lb(), Eb.render();
 }
-async function Ab(e) {
-	await ox(e.slide.path);
+async function zb(e) {
+	await hx(e.slide.path);
 	let t = [...e.overlays].sort((e, t) => e.order - t.order);
 	for (let e of t) {
-		await cx(e.path);
-		let t = $g(xy, e.name);
+		await _x(e.path);
+		let t = c_(Ay, e.name);
 		t.setVisible(e.visible), t.setOpacity(e.opacity), t.setZIndex(e.zIndex ?? void 0);
 	}
-	await kb(e.annotations), my.render(), Vv.checked = e.scaleBar.enabled, B_.checked = e.scaleBar.included, Zv.value = e.scaleBar.colour, Qv.value = e.scaleBar.opacity.toString(), ey.value = e.scaleBar.size, ty.value = e.scaleBar.units, Vb.updateSize();
+	await Rb(e.annotations), Cy.render(), Xv.checked = e.scaleBar.enabled, Y_.checked = e.scaleBar.included, oy.value = e.scaleBar.colour, sy.value = e.scaleBar.opacity.toString(), ly.value = e.scaleBar.size, uy.value = e.scaleBar.units, Xb.updateSize();
 	let n = $.getView();
 	n.setCenter(e.viewport.centre), n.setZoom(e.viewport.zoom), n.setRotation(e.viewport.rotation);
 }
-function jb() {
-	let e = [...Cy].map((e) => {
-		let t = Ey.get(e) ?? [], n = Ty.get(e), r = Dy.get(e), i = Oy.get(e);
+function Bb() {
+	let e = [...My].map((e) => {
+		let t = Fy.get(e) ?? [], n = Py.get(e), r = Iy.get(e), i = Ly.get(e);
 		return {
 			name: e,
 			types: t.map((e) => ({
@@ -19194,17 +19305,17 @@ function jb() {
 		};
 	});
 	return {
-		displayMode: ky,
-		property: Ay,
-		secondarySelection: jy === null ? null : { ...jy },
-		colourMap: Ny,
+		displayMode: Ry,
+		property: zy,
+		secondarySelection: By === null ? null : { ...By },
+		colourMap: Hy,
 		layers: e
 	};
 }
-function Mb() {
-	let e = $.getView(), t = e.getCenter(), n = $.getLayers().getArray(), r = Object.entries(xy).map(([e, t]) => ({
+function Vb() {
+	let e = $.getView(), t = e.getCenter(), n = $.getLayers().getArray(), r = Object.entries(Ay).map(([e, t]) => ({
 		name: e,
-		path: Sy.get(e) ?? null,
+		path: jy.get(e) ?? null,
 		visible: t.getVisible(),
 		opacity: t.getOpacity(),
 		zIndex: t.getZIndex() ?? null,
@@ -19212,61 +19323,67 @@ function Mb() {
 	})).sort((e, t) => e.order - t.order);
 	return {
 		version: 1,
-		url: window.location.href,
-		slide: { path: by },
+		slide: { path: ky },
 		viewport: {
 			centre: t === void 0 ? null : [...t],
 			zoom: e.getZoom() ?? null,
 			rotation: e.getRotation()
 		},
 		overlays: r,
-		annotations: jb(),
+		annotations: Bb(),
 		scaleBar: {
-			enabled: Vv.checked,
-			included: B_.checked,
-			colour: Zv.value,
-			opacity: Number(Qv.value),
-			size: ey.value,
-			units: ty.value
+			enabled: Xv.checked,
+			included: Y_.checked,
+			colour: oy.value,
+			opacity: Number(sy.value),
+			size: ly.value,
+			units: uy.value
 		}
 	};
 }
-var Nb = t_({
-	button: L_,
-	hasSlide: () => yy !== null,
+var Hb = d_({
+	button: K_,
+	hasSlide: () => Oy !== null,
 	async onSnapshot() {
-		if (by === null) return;
-		let e = await Gg($, B_.checked ? Ob?.element ?? null : null), t = `${__(by)}_snapshot`;
-		Kg(e, `${t}.png`), V_.checked && qg(Mb(), `${t}.json`);
+		if (ky === null) return;
+		let e = await qg($, Y_.checked ? Lb?.element ?? null : null), t = `${Wg(ky)}_snapshot`, n = e;
+		if (X_.checked) {
+			let t = Qg(Vb());
+			n = new Blob([
+				e.slice(0, -12),
+				t,
+				e.slice(-12)
+			], { type: "image/png" });
+		}
+		Jg(n, `${t}.png`);
 	}
-}), Pb = null;
-H_.addEventListener("click", () => {
-	U_.click();
-}), U_.addEventListener("change", async () => {
-	let e = U_.files?.[0];
-	if (e !== void 0) {
-		H_.disabled = !0;
+}), Ub = null;
+Z_.addEventListener("click", () => {
+	Q_.click();
+}), t_(Q_, $.getTargetElement(), async (e) => {
+	if (!Z_.disabled) {
+		Z_.disabled = !0;
 		try {
-			await Ab(Qg(await e.text()));
+			await u_(await n_(e), $h, zb);
 		} catch (e) {
 			console.error("Failed to load snapshot metadata.", e);
 			let t = e instanceof Error ? e.message : "Unknown error.";
-			Pb !== null && clearTimeout(Pb), W_.textContent = `Failed to load snapshot metadata: ${t}`, W_.classList.add("visible"), Pb = setTimeout(() => {
-				W_.classList.remove("visible"), W_.textContent = "", Pb = null;
+			Ub !== null && clearTimeout(Ub), $_.textContent = `Failed to load snapshot metadata: ${t}`, $_.classList.add("visible"), Ub = setTimeout(() => {
+				$_.classList.remove("visible"), $_.textContent = "", Ub = null;
 			}, 4e3);
 		} finally {
-			U_.value = "", H_.disabled = !1;
+			Z_.disabled = !1;
 		}
 	}
 });
-var Fb = Hg({
+var Wb = Ug({
 	map: $,
-	element: I_,
+	element: G_,
 	onChange(e) {
-		Nb.setLoading(e);
+		Hb.setLoading(e);
 	}
-}), Ib = new kd({
-	source: ay,
+}), Gb = new kd({
+	source: my,
 	style: new Lu({
 		fill: new Fu({ color: "rgba(255, 215, 0, 0.22)" }),
 		stroke: new Iu({
@@ -19283,120 +19400,120 @@ var Fb = Hg({
 		})
 	})
 });
-Ib.setZIndex(1e4), $.addLayer(Ib);
-var Lb = Dg({
+Gb.setZIndex(1e4), $.addLayer(Gb);
+var Kb = Og({
 	map: $,
-	viewerApp: F_,
-	getSlideSource: () => bb.getSource(),
-	zoomVisibleInput: Dv,
-	zoomLevelVisibleInput: Ov,
-	rotationVisibleInput: kv,
-	resetViewButton: Mv,
-	resetViewControl: Nv,
-	resetViewVisibleInput: Pv,
-	fullscreenVisibleInput: Fv,
-	mousePositionVisibleInput: Iv,
-	mouseWheelZoomSensitivitySelect: zv,
-	zoomButtonStepSelect: Bv
-}), { fullscreen: Rb, mousePositionControl: zb, rotate: Bb } = Lb, Vb = s_({
+	viewerApp: W_,
+	getSlideSource: () => kb.getSource(),
+	zoomVisibleInput: Iv,
+	zoomLevelVisibleInput: Lv,
+	rotationVisibleInput: Rv,
+	resetViewButton: Vv,
+	resetViewControl: Hv,
+	resetViewVisibleInput: Uv,
+	fullscreenVisibleInput: Wv,
+	mousePositionVisibleInput: Gv,
+	mouseWheelZoomSensitivitySelect: Jv,
+	zoomButtonStepSelect: Yv
+}), { fullscreen: qb, mousePositionControl: Jb, rotate: Yb } = Kb, Xb = __({
 	map: $,
-	hasSlide: () => bb.getSource() !== null,
-	enabledInput: Vv,
-	colourInput: Zv,
-	opacityInput: Qv,
-	opacityValue: $v,
-	sizeSelect: ey,
-	unitsSelect: ty,
+	hasSlide: () => kb.getSource() !== null,
+	enabledInput: Xv,
+	colourInput: oy,
+	opacityInput: sy,
+	opacityValue: cy,
+	sizeSelect: ly,
+	unitsSelect: uy,
 	onControlChange(e) {
-		Ob = e, window.scaleLineControl = e;
+		Lb = e, window.scaleLineControl = e;
 	}
-}), Hb = m_({
+}), Zb = w_({
 	map: $,
-	source: xb,
-	projection: wb,
-	extent: Cb,
-	sizeSelect: Rv,
-	visibleInput: Lv,
-	hasSlide: () => bb.getSource() !== null
-}), Ub = Hb.control, Wb = new Yh();
-$.addControl(Wb);
-var Gb = null, Kb = null, qb = Vg({
+	source: Ab,
+	projection: Nb,
+	extent: Mb,
+	sizeSelect: qv,
+	visibleInput: Kv,
+	hasSlide: () => kb.getSource() !== null
+}), Qb = Zb.control, $b = new Yh();
+$.addControl($b);
+var ex = null, tx = null, nx = Hg({
 	map: $,
-	projection: wb,
-	themeSelect: Hv,
-	gridThemeSelect: Uv,
-	gridOpacityInput: Wv,
-	gridOpacityValue: Gv,
-	gridSpacingSelect: Kv,
-	gridLabelsVisibleInput: qv,
-	graticuleVisibleInput: Av,
-	screenSpaceGraticuleVisibleInput: jv,
+	projection: Nb,
+	themeSelect: Zv,
+	gridThemeSelect: Qv,
+	gridOpacityInput: $v,
+	gridOpacityValue: ey,
+	gridSpacingSelect: ty,
+	gridLabelsVisibleInput: ny,
+	graticuleVisibleInput: zv,
+	screenSpaceGraticuleVisibleInput: Bv,
 	onGraticulesChange(e, t) {
-		Gb = e, Kb = t, window.graticule = Gb, window.screenSpaceGraticule = Kb;
+		ex = e, tx = t, window.graticule = ex, window.screenSpaceGraticule = tx;
 	}
-}), { graticuleToggle: Jb, screenSpaceGraticuleToggle: Yb } = qb, Xb = document.createElement("div");
-Xb.className = "viewer-tools-group ol-unselectable", $.getOverlayContainerStopEvent().append(Xb), Xb.append(Bb.element, Jb.element, Yb.element);
-function Zb() {
-	Lb.updateVisibility(), qb.updateVisibility(), Hb.updateVisibility(), R_.classList.toggle("viewer-control-hidden", !z_.checked);
+}), { graticuleToggle: rx, screenSpaceGraticuleToggle: ix } = nx, ax = document.createElement("div");
+ax.className = "viewer-tools-group ol-unselectable", $.getOverlayContainerStopEvent().append(ax), ax.append(Yb.element, rx.element, ix.element);
+function ox() {
+	Kb.updateVisibility(), nx.updateVisibility(), Zb.updateVisibility(), q_.classList.toggle("viewer-control-hidden", !J_.checked);
 }
-function Qb() {
-	py.resetValues(), oy(), uy(), py.updateAppearance(), qb.updateAppearance(), qb.updateSpacing(), qb.updateLabels(), Zb(), Hb.updateSize(), Lb.updateMouseWheelZoomSensitivity(), Lb.updateZoomButtonStep(), Vb.updateSize(), Vb.updateUnits(), Vb.updateVisibility(), Vb.updateColour(), Vb.updateOpacity(), py.clearSavedSettings();
+function sx() {
+	Sy.resetValues(), hy(), yy(), Sy.updateAppearance(), nx.updateAppearance(), nx.updateSpacing(), nx.updateLabels(), ox(), Zb.updateSize(), Kb.updateMouseWheelZoomSensitivity(), Kb.updateZoomButtonStep(), Xb.updateSize(), Xb.updateUnits(), Xb.updateVisibility(), Xb.updateColour(), Xb.updateOpacity(), Sy.clearSavedSettings();
 }
-py.bindEvents();
-function $b(e) {
-	Lb.setViewerEnabled(e), qb.setViewerEnabled(e), Vb.setViewerEnabled(e), Hb.setViewerEnabled(e);
+Sy.bindEvents();
+function cx(e) {
+	Kb.setViewerEnabled(e), nx.setViewerEnabled(e), Xb.setViewerEnabled(e), Zb.setViewerEnabled(e);
 }
-if ($b(xb !== null), Zb(), xb !== null) {
-	$.getView().fit(Cb);
-	let e = nx();
+if (cx(Ab !== null), ox(), Ab !== null) {
+	$.getView().fit(Mb);
+	let e = dx();
 	e !== null && ($.getView().setCenter(e.center), $.getView().setZoom(e.zoom));
 }
 $.on("moveend", () => {
-	rx(), Lb.updateZoomLevel();
+	fx(), Kb.updateZoomLevel();
 }), $.on("singleclick", async (e) => {
-	if (!Tv.checked || Cy.size === 0) return;
-	ry += 1;
-	let t = ry, n = ny, r = Ev.checked;
+	if (!Pv.checked || My.size === 0) return;
+	fy += 1;
+	let t = fy, n = dy, r = Fv.checked;
 	try {
-		let i = await ib(e.coordinate);
-		if (n !== ny || !Tv.checked || Cy.size === 0 || !r && t !== ry || i === null) return;
-		db(i, e.pixel, t);
+		let i = await pb(e.coordinate);
+		if (n !== dy || !Pv.checked || My.size === 0 || !r && t !== fy || i === null) return;
+		bb(i, e.pixel, t);
 	} catch (e) {
-		if (n !== ny) return;
+		if (n !== dy) return;
 		console.error("Failed to inspect annotation.", e);
 	}
 });
-function ex() {
-	for (let e of Object.values(xy)) {
+function lx() {
+	for (let e of Object.values(Ay)) {
 		e.setSource(null), $.removeLayer(e);
-		let t = yb.indexOf(e);
-		t !== -1 && yb.splice(t, 1);
+		let t = Ob.indexOf(e);
+		t !== -1 && Ob.splice(t, 1);
 	}
-	for (let e of Object.keys(xy)) delete xy[e];
-	Sy.clear(), Cy.clear(), Ey.clear(), Ty.clear(), Dy.clear(), Oy.clear(), dy(), ky = "type", Ay = null, jy = null, Py = [], Fy.clear(), _b.render(), my.render(), gb.updateActionState();
+	for (let e of Object.keys(Ay)) delete Ay[e];
+	jy.clear(), My.clear(), Fy.clear(), Py.clear(), Iy.clear(), Ly.clear(), by(), Ry = "type", zy = null, By = null, Uy = [], Wy.clear(), Eb.render(), Cy.render(), Tb.updateActionState();
 }
-async function tx() {
-	await $h(), ex(), await Gy();
+async function ux() {
+	await eg(), lx(), await eb();
 }
-function nx() {
+function dx() {
 	let e = new URLSearchParams(window.location.search), t = Number(e.get("x")), n = Number(e.get("y")), r = Number(e.get("zoom"));
 	return e.get("x") === null || e.get("y") === null || e.get("zoom") === null || !Number.isFinite(t) || !Number.isFinite(n) || !Number.isFinite(r) ? null : {
 		center: [t, n],
 		zoom: r
 	};
 }
-function rx() {
-	if (by === null) return;
+function fx() {
+	if (ky === null) return;
 	let e = $.getView(), t = e.getCenter(), n = e.getZoom();
 	if (t === void 0 || n === void 0) return;
 	let r = new URL(window.location.href);
-	r.searchParams.set("slide", by), r.searchParams.set("x", t[0].toFixed(2)), r.searchParams.set("y", t[1].toFixed(2)), r.searchParams.set("zoom", n.toString());
+	r.searchParams.set("slide", ky), r.searchParams.set("x", t[0].toFixed(2)), r.searchParams.set("y", t[1].toFixed(2)), r.searchParams.set("zoom", n.toString());
 	let i = r.searchParams.toString().replace(/%2F/gi, "/");
 	window.history.replaceState({}, "", `${r.pathname}?${i}${r.hash}`);
 }
-async function ix() {
-	if (gy === null) throw Error("No TileServer session is available.");
-	await eg(), ex(), await Gy(), by = null, yy = null, hy.length = 0, _y += 1, vy += 1, bb.setSource(null), Hb.setSource(null), my.render();
+async function px() {
+	if (Ty === null) throw Error("No TileServer session is available.");
+	await tg(), lx(), await eb(), ky = null, Oy = null, wy.length = 0, Ey += 1, Dy += 1, kb.setSource(null), Zb.setSource(null), Cy.render();
 	let e = [
 		0,
 		-1,
@@ -19419,16 +19536,15 @@ async function ix() {
 		center: [.5, -.5],
 		resolution: t[0]
 	});
-	$.setView(r), Hb.setView(n, e), qb.setProjection(n, { preserveActive: !1 });
+	$.setView(r), Zb.setView(n, e), nx.setProjection(n, { preserveActive: !1 });
 	let i = new URL(window.location.href);
-	i.search = "", i.hash = "", window.history.replaceState({}, "", i), $b(!1), Lb.updateZoomLevel(), gb.updateActionState(), Nb.updateButton();
+	i.search = "", i.hash = "", window.history.replaceState({}, "", i), cx(!1), Kb.updateZoomLevel(), Tb.updateActionState(), Hb.updateButton();
 }
-async function ax(e) {
-	if (gy === null) throw Error("Dynamic slide switching requires a TileServer session.");
-	ex(), await Gy();
+async function mx(e) {
+	if (Ty === null) throw Error("Dynamic slide switching requires a TileServer session.");
 	let t = await Zh(e);
-	yy = t, by = e, gb.setSlide(e), gb.updateOverlaySelect(), gb.updateActionState(), _y += 1;
-	let n = N_(gy, t, _y), r = n.getTileGrid(), i = r.getExtent(), a = r.getResolutions(), o = new Zt({
+	lx(), await eb(), Oy = t, ky = e, Tb.setSlide(e), Tb.updateOverlaySelect(), Tb.updateActionState(), Ey += 1;
+	let n = H_(Ty, t, Ey), r = n.getTileGrid(), i = r.getExtent(), a = r.getResolutions(), o = new Zt({
 		code: "ZoomifyProjection",
 		units: "pixels",
 		extent: i,
@@ -19438,116 +19554,116 @@ async function ax(e) {
 	let s = [(i[0] + i[2]) / 2, (i[1] + i[3]) / 2], c = new ds({
 		projection: o,
 		resolutions: a,
-		extent: Eb(i),
+		extent: Fb(i),
 		constrainOnlyCenter: !0,
 		smoothExtentConstraint: !0,
 		smoothResolutionConstraint: !1,
 		center: s,
 		resolution: a[0]
 	});
-	c.fit(i, { size: $.getSize() }), $.setView(c), Hb.setView(o, i), qb.setProjection(o), bb.setSource(n), Hb.setSource(n), my.render(), $b(!0), rx(), Lb.updateZoomLevel();
+	c.fit(i, { size: $.getSize() }), $.setView(c), Zb.setView(o, i), nx.setProjection(o), kb.setSource(n), Zb.setSource(n), Cy.render(), cx(!0), fx(), Kb.updateZoomLevel();
 }
-async function ox(e) {
-	Fb.begin();
+async function hx(e) {
+	Wb.begin();
 	try {
-		return await ax(e);
+		return await mx(e);
 	} finally {
-		Fb.end();
+		Wb.end();
 	}
 }
-my.render();
-async function sx(e) {
-	if (gy === null || yy === null) throw Error("Dynamic overlay loading requires a loaded slide.");
+Cy.render();
+async function gx(e) {
+	if (Ty === null || Oy === null) throw Error("Dynamic overlay loading requires a loaded slide.");
 	let t = e.split(".").pop().toLowerCase();
 	if (t === "npy" || t === "mha") throw Error("Registration overlays are not supported yet.");
 	let n = [
 		"db",
 		"dat",
 		"geojson"
-	].includes(t), r = __(e), i = Cy.has(r);
+	].includes(t), r = Wg(e), i = My.has(r);
 	if (r === "slide") throw Error("The overlay name \"slide\" is reserved.");
-	let a = await tg(e, r);
-	if (i && (oy(), ly(r)), n) {
-		Cy.add(r);
+	let a = await ng(e, r);
+	if (i && (hy(), vy(r)), n) {
+		My.add(r);
 		let e = [...new Set(a)];
-		Ey.set(r, e);
+		Fy.set(r, e);
 		let t = /* @__PURE__ */ new Map(), n = {
-			...mb,
-			...hb[r] ?? {}
+			...Cb,
+			...wb[r] ?? {}
 		}, i = e.some((e) => Object.hasOwn(n, String(e)));
-		await T_(t, e, (e) => sg(e, Ry()), n), i && (My = "custom");
-		for (let [e, n] of t) wy.has(e) || wy.set(e, n);
-		Qy(r, e, t), await og(Oy.get(r), r), My === "custom" ? ky === "type" && await ag(Ty.get(r), r) : await Yy(My, { refresh: !1 });
-	} else i && (Cy.delete(r), Ey.delete(r), $y(r));
-	n || i ? (await Jy({ refresh: !1 }), n && await nb(r, { refresh: !1 }), eb(r)) : vy += 1, Sy.set(r, e);
+		await P_(t, e, (e) => cg(e, qy()), n), i && (Vy = "custom");
+		for (let [e, n] of t) Ny.has(e) || Ny.set(e, n);
+		sb(r, e, t), await sg(Ly.get(r), r), Vy === "custom" ? Ry === "type" && await og(Py.get(r), r) : await ib(Vy, { refresh: !1 });
+	} else i && (My.delete(r), Fy.delete(r), cb(r));
+	n || i ? (await rb({ refresh: !1 }), n && await db(r, { refresh: !1 }), lb(r)) : Dy += 1, jy.set(r, e);
 	let o = new gp({
-		url: `/tileserver/layer/${encodeURIComponent(r)}/${gy}/zoomify/{TileGroup}/{z}-{x}-{y}@1x.jpg?v=${vy}`,
-		size: yy.slide_dimensions,
+		url: `/tileserver/layer/${encodeURIComponent(r)}/${Ty}/zoomify/{TileGroup}/{z}-{x}-{y}@1x.jpg?v=${Dy}`,
+		size: Oy.slide_dimensions,
 		crossOrigin: "anonymous",
 		zDirection: -1
 	});
-	if (xy[r] !== void 0) xy[r].setSource(o), xy[r].setVisible(!0);
+	if (Ay[r] !== void 0) Ay[r].setSource(o), Ay[r].setVisible(!0);
 	else {
-		let e = [bb, ...Object.values(xy)], t = Math.max(...e.map((e) => e.getZIndex() ?? 0)), n = new Cs({
+		let e = [kb, ...Object.values(Ay)], t = Math.max(...e.map((e) => e.getZIndex() ?? 0)), n = new Cs({
 			title: r,
 			source: o,
 			opacity: .75
 		});
-		n.setZIndex(t + 1), xy[r] = n, $.addLayer(n), yb.push(n);
+		n.setZIndex(t + 1), Ay[r] = n, $.addLayer(n), Ob.push(n);
 	}
-	return my.render(), gb.updateActionState(), a;
+	return Cy.render(), Tb.updateActionState(), a;
 }
-async function cx(e) {
-	Fb.begin();
+async function _x(e) {
+	Wb.begin();
 	try {
-		return await sx(e);
+		return await gx(e);
 	} finally {
-		Fb.end();
+		Wb.end();
 	}
 }
-async function lx(e) {
-	let t = xy[e], n = Cy.has(e);
+async function vx(e) {
+	let t = Ay[e], n = My.has(e);
 	if (t === void 0) throw Error(`Overlay is not loaded: ${e}`);
 	let r = t.getSource();
 	t.setVisible(!1), t.setSource(null), $.removeLayer(t);
 	try {
-		await ng(e);
+		await rg(e);
 	} catch (e) {
 		throw t.setSource(r), t.setVisible(!0), $.addLayer(t), e;
 	}
-	let i = yb.indexOf(t);
-	i !== -1 && yb.splice(i, 1), Cy.delete(e), Ey.delete(e), $y(e), delete xy[e], Sy.delete(e), n && (oy(), ly(e), await Jy({ refresh: !1 }), eb()), my.render(), gb.updateActionState();
+	let i = Ob.indexOf(t);
+	i !== -1 && Ob.splice(i, 1), My.delete(e), Fy.delete(e), cb(e), delete Ay[e], jy.delete(e), n && (hy(), vy(e), await rb({ refresh: !1 }), lb()), Cy.render(), Tb.updateActionState();
 }
-async function ux(e) {
-	if (Cy.size === 0) throw Error("No annotation overlay is loaded.");
+async function yx(e) {
+	if (My.size === 0) throw Error("No annotation overlay is loaded.");
 	let t = e instanceof Map ? [...e.entries()] : Object.entries(e), n = new Map(t);
-	await ag(n), wy.clear();
-	for (let [e, t] of n) wy.set(e, t);
-	eb();
+	await og(n), Ny.clear();
+	for (let [e, t] of n) Ny.set(e, t);
+	lb();
 }
 Object.assign(window, {
-	clearOverlays: tx,
-	extent: Cb,
-	fullscreen: Rb,
-	graticule: Gb,
-	graticuleToggle: Jb,
-	layerSwitcher: Wb,
-	layers: yb,
-	layersData: hy,
-	loadOverlay: cx,
+	clearOverlays: ux,
+	extent: Mb,
+	fullscreen: qb,
+	graticule: ex,
+	graticuleToggle: rx,
+	layerSwitcher: $b,
+	layers: Ob,
+	layersData: wy,
+	loadOverlay: _x,
 	map: $,
-	mousePositionControl: zb,
-	overlayLayers: xy,
-	overviewMapControl: Ub,
-	projection: wb,
-	removeOverlay: lx,
-	removeSlide: ix,
-	resolutions: Sb,
-	rotate: Bb,
-	scaleLineControl: Ob,
-	screenSpaceGraticule: Kb,
-	screenSpaceGraticuleToggle: Yb,
-	setAnnotationColors: ux,
-	switchSlide: ox,
-	view: Db
+	mousePositionControl: Jb,
+	overlayLayers: Ay,
+	overviewMapControl: Qb,
+	projection: Nb,
+	removeOverlay: vx,
+	removeSlide: px,
+	resolutions: jb,
+	rotate: Yb,
+	scaleLineControl: Lb,
+	screenSpaceGraticule: tx,
+	screenSpaceGraticuleToggle: ix,
+	setAnnotationColors: yx,
+	switchSlide: hx,
+	view: Ib
 });

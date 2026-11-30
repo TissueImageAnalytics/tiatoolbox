@@ -17,12 +17,14 @@ import numpy as np
 from flask import Flask, Response, jsonify, make_response, request, send_file
 from flask.templating import render_template
 from matplotlib import colormaps
+from openslide import OpenSlideError
 from PIL import Image
 from shapely.geometry import Point, mapping
 
 from tiatoolbox import data, logger
 from tiatoolbox.annotation import AnnotationStore, SQLiteStore
 from tiatoolbox.tools.pyramid import AnnotationTileGenerator, ZoomifyGenerator
+from tiatoolbox.utils.exceptions import FileNotSupportedError
 from tiatoolbox.utils.misc import store_from_dat
 from tiatoolbox.utils.postproc_defs import MultichannelToRGB
 from tiatoolbox.utils.visualization import AnnotationRenderer, colourise_image
@@ -189,6 +191,10 @@ class TileServer(Flask):
             "/tileserver/annotations",
             methods=["PUT"],
         )(self.load_annotations)
+        if not self.legacy:
+            self.route("/tileserver/overlay/types", methods=["POST"])(
+                self.inspect_overlay_types,
+            )
         self.route("/tileserver/overlay", methods=["PUT"])(self.change_overlay)
         self.route(
             "/tileserver/overlay/<layer>",
@@ -372,7 +378,7 @@ class TileServer(Flask):
         return send_file(image_io, mimetype="image/webp")
 
     @staticmethod
-    def update_types(sq: SQLiteStore) -> tuple:
+    def update_types(sq: AnnotationStore) -> tuple:
         """Get the available types from the store."""
         types = sq.pquery("props['type']")
         types = [t for t in types if t is not None]
@@ -1377,6 +1383,24 @@ class TileServer(Flask):
         )
         return json.dumps("slide")
 
+    @staticmethod
+    def _open_image_overlay(
+        overlay_path: Path,
+        slide_info: WSIMeta | None = None,
+    ) -> WSIReader:
+        """Open an image overlay, using the target slide geometry when supplied."""
+        if overlay_path.suffix == ".tiff":
+            mpp = slide_info.mpp[0] if slide_info is not None else None
+            return OpenSlideWSIReader(overlay_path, mpp=mpp)
+
+        if overlay_path.suffix in {".jpg", ".png"}:
+            info = copy.deepcopy(slide_info)
+            if info is not None:
+                info.file_path = str(overlay_path)
+            return VirtualWSIReader(overlay_path, info=info)
+
+        return WSIReader.open(overlay_path)
+
     def _add_image_overlay(
         self,
         session_id: str,
@@ -1390,29 +1414,94 @@ class TileServer(Flask):
             # provide an explicit layer name.
             layer = overlay_path.name
 
-        if overlay_path.suffix == ".tiff":
-            self.layers[session_id][layer] = OpenSlideWSIReader(
-                overlay_path,
-                mpp=self.layers[session_id]["slide"].info.mpp[0],
-            )
-        elif overlay_path.suffix in [".jpg", ".png"]:
-            info = copy.deepcopy(self.layers[session_id]["slide"].info)
-            info.file_path = str(overlay_path)
-
-            self.layers[session_id][layer] = VirtualWSIReader(
-                overlay_path,
-                info=info,
-            )
-        else:
-            self.layers[session_id][layer] = WSIReader.open(
-                overlay_path,
-            )
+        self.layers[session_id][layer] = self._open_image_overlay(
+            overlay_path,
+            self.layers[session_id]["slide"].info,
+        )
 
         self.pyramids[session_id][layer] = ZoomifyGenerator(
             self.layers[session_id][layer]
         )
 
         return json.dumps(layer)
+
+    @staticmethod
+    def _open_annotation_store(overlay_path: Path) -> AnnotationStore:
+        """Open an annotation overlay without attaching it to a viewer session."""
+        if overlay_path.suffix == ".db":
+            return SQLiteStore(overlay_path, auto_commit=False)
+
+        if overlay_path.suffix == ".dat":
+            return store_from_dat(overlay_path)
+
+        if overlay_path.suffix != ".geojson":
+            msg = f"Unsupported annotation overlay format: {overlay_path.suffix}"
+            raise ValueError(msg)
+
+        def unpack_qupath(ann: Annotation) -> Annotation:
+            props = ann.properties
+
+            if "measurements" in props:
+                measurements = props.pop("measurements")
+                for key, value in measurements.items():
+                    props[key] = value
+
+            if "objectType" in props:
+                props["type"] = props.pop("objectType")
+
+            return ann
+
+        return SQLiteStore.from_geojson(overlay_path, transform=unpack_qupath)
+
+    @staticmethod
+    def _has_snapshot_property(store: AnnotationStore, prop: str) -> bool:
+        """Check that every annotation has a finite value for the selected property."""
+        if prop.lower() in {"type", "class"}:
+            return False
+
+        def has_numeric_value(properties: dict) -> bool:
+            value = properties.get(prop)
+            return (
+                isinstance(value, (int, float))
+                and -sys.float_info.max <= value <= sys.float_info.max
+            )
+
+        return store.pquery(has_numeric_value) == {True}
+
+    def inspect_overlay_types(self: TileServer) -> Response:
+        """Inspect a configured overlay without attaching it to the viewer."""
+        try:
+            path = self._resolve_client_file_path(
+                request.form.get("overlay_path", ""),
+                "overlay",
+            )
+        except ValueError:
+            return Response("Snapshot overlay is unavailable.", status=404)
+
+        if self._is_image_overlay(path):
+            try:
+                reader = self._open_image_overlay(path)
+            except (OSError, ValueError, OpenSlideError, FileNotSupportedError):
+                return Response("Unreadable snapshot image overlay.", status=422)
+
+            if isinstance(reader, OpenSlideWSIReader):
+                reader.openslide_wsi.close()
+            return jsonify(None)
+
+        if path.suffix not in {".db", ".dat", ".geojson"}:
+            return Response("Unsupported snapshot overlay format.", status=422)
+
+        store = self._open_annotation_store(path)
+        try:
+            prop = request.form.get("property")
+            if prop is not None and not self._has_snapshot_property(store, prop):
+                return Response(
+                    f"Unavailable snapshot annotation property: {prop}",
+                    status=422,
+                )
+            return jsonify(self.update_types(store))
+        finally:
+            store.close()
 
     def _add_annotation_overlay(
         self,
@@ -1421,44 +1510,14 @@ class TileServer(Flask):
         layer_name: str | None = None,
     ) -> str:
         is_named_layer = layer_name is not None
-        if overlay_path.suffix == ".geojson":
+        sq = self._open_annotation_store(overlay_path)
 
-            def unpack_qupath(ann: Annotation) -> Annotation:
-                # Helper function to unpack QuPath measurements if present.
-                props = ann.properties
-
-                if "measurements" in props:
-                    measurements = props.pop("measurements")
-
-                    for k, v in measurements.items():
-                        props[k] = v
-
-                if "objectType" in props:
-                    props["type"] = props.pop("objectType")
-
-                return ann
-
-            sq = SQLiteStore.from_geojson(
-                overlay_path,
-                transform=unpack_qupath,
-            )
-
-        if overlay_path.suffix == ".dat":
-            sq = store_from_dat(overlay_path)
-
-        if overlay_path.suffix == ".db":
-            sq = SQLiteStore(
-                overlay_path,
-                auto_commit=False,
-            )
-        else:
+        if overlay_path.suffix != ".db":
             # Use a different temporary database for each named layer.
             temp_layer_name = layer_name or "overlay"
-
             tmp_path = (
                 Path(tempfile.gettempdir()) / f"temp_{session_id}_{temp_layer_name}.db"
             )
-
             sq.dump(tmp_path)
             sq = SQLiteStore(tmp_path)
 

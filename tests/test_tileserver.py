@@ -910,6 +910,74 @@ def test_visualize_beta_rejects_unsafe_file_paths(
             assert response.get_data(as_text=True) == "Invalid slide path."
 
 
+@pytest.mark.parametrize(
+    ("prop", "expected_status"),
+    [
+        (None, 200),
+        ("area", 200),
+        ("missing", 422),
+        ("mixed", 422),
+        ("sparse", 422),
+        ("class", 422),
+    ],
+)
+def test_snapshot_inspection_checks_annotation_property(
+    tmp_path: Path,
+    prop: str | None,
+    expected_status: int,
+) -> None:
+    """Only restore properties with usable values throughout the overlay."""
+    store = SQLiteStore(tmp_path / "cells.db")
+    store.append(
+        Annotation(
+            Point(0, 0),
+            {"type": "Tumour", "area": 1.5, "mixed": 2, "sparse": 5, "class": 1},
+        ),
+    )
+    store.append(
+        Annotation(
+            Point(1, 1),
+            {"type": "Tumour", "area": 3, "mixed": "unknown", "class": 1},
+        ),
+    )
+    store.close()
+
+    app = TileServer("Testing TileServer", {}, legacy=False, overlay_directory=tmp_path)
+    data = {"overlay_path": "overlays/cells.db"}
+    if prop is not None:
+        data["property"] = prop
+
+    with app.test_client() as client:
+        response = client.post("/tileserver/overlay/types", data=data)
+
+    assert response.status_code == expected_status
+    if expected_status == 200:
+        assert response.get_json() == ["Tumour"]
+    else:
+        assert response.get_data(as_text=True) == (
+            f"Unavailable snapshot annotation property: {prop}"
+        )
+
+
+def test_snapshot_inspection_rejects_unreadable_image_overlay(tmp_path: Path) -> None:
+    """Reject a damaged image overlay before the viewer switches slides."""
+    (tmp_path / "damaged.png").write_bytes(b"unreadable image")
+    app = TileServer(
+        "Testing TileServer",
+        {},
+        legacy=False,
+        overlay_directory=tmp_path,
+    )
+
+    with app.test_client() as client:
+        response = client.post(
+            "/tileserver/overlay/types",
+            data={"overlay_path": "overlays/damaged.png"},
+        )
+
+    assert response.status_code == 422
+
+
 def test_visualize_beta_rejects_unsafe_overlay_path(
     tmp_path: Path,
 ) -> None:

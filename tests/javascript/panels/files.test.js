@@ -240,8 +240,8 @@ afterEach(() => {
 });
 
 describe("initialisation", () => {
-    it("moves the Load JSON button into the Files panel", () => {
-        // Move the existing Load JSON button without recreating it.
+    it("moves the Load Snapshot button into the Files panel", () => {
+        // Move the existing Load Snapshot button without recreating it.
         const snapshotContainer =
             document.createElement("div");
         snapshotContainer.hidden = true;
@@ -250,8 +250,6 @@ describe("initialisation", () => {
             document.createElement("button");
         snapshotLoadButton.id =
             "settings-snapshot-load";
-        snapshotLoadButton.textContent =
-            "Load JSON";
 
         snapshotContainer.append(snapshotLoadButton);
         document.body.append(snapshotContainer);

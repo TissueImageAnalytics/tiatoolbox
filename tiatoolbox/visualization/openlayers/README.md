@@ -221,15 +221,20 @@ view state.
 
 ### Snapshots
 
-Use the camera button to save the current viewer as a PNG snapshot.
+Use the camera button in the bottom toolbar to save the current view as a
+PNG. By default, the PNG stores the slide and overlay paths, position,
+zoom, rotation, scale bar settings and annotation display settings.
 
-Snapshot settings can be changed in Settings. The scale bar and metadata JSON
-export can be enabled or disabled.
+Under **Settings → Snapshot**, choose whether to include the visible scale
+bar. Anyone with the PNG can read the saved paths and settings. Turn off
+**Include viewer state in PNG** to save just the image.
 
-The metadata JSON stores the slide, viewport, overlays, scale bar settings and
-annotation display state.
+Use **Files → Load Snapshot** to open a snapshot PNG from any folder. You can also drag one snapshot PNG onto the
+viewer.
 
-Use **Load JSON** in the Snapshot settings to restore a saved viewer state.
+TileServer needs the original slide and overlay files to restore the view.
+If you move the dataset, update `--base-path` and keep the same filenames
+and folders under `slides/` and `overlays/`.
 
 These features are currently part of the experimental `visualize-beta`
 command and do not change the behaviour of `show-wsi`.
@@ -396,9 +401,10 @@ This updates:
 ```text
 viewer.js
 viewer.css
+```
+
 The build may also generate hashed JavaScript files such as
 `textOverlay-<hash>.js`.
-```
 
 The experimental build does not remove the generated legacy viewer files.
 
