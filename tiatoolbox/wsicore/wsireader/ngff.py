@@ -617,19 +617,22 @@ class ArrayView:
         except KeyError:
             return tuple(self._shape[c] for c in "YXS")
 
-    def __getitem__(self: ArrayView, index: int) -> np.ndarray:
+    def __getitem__(
+        self: ArrayView,
+        index: int | slice | tuple[int | slice, ...],
+    ) -> np.ndarray:
         """Get an item from the dataset."""
         # Normalize to a tuple of length = len(self.axes)
-        if not isinstance(index, tuple):
-            index = (index,)
-        while len(index) < len(self.axes):
-            index = (*index, slice(None))
+        index_tuple: tuple[int | slice, ...] = (
+            (index,) if not isinstance(index, tuple) else index
+        )
+        while len(index_tuple) < len(self.axes):
+            index_tuple = (*index_tuple, slice(None))
 
         if self.axes in ("YXS", "YXC"):
-            return self.array[index]
+            return self.array[index_tuple]
         if self.axes in ("SYX", "CYX"):
-            y, x, s = index
-            index = (s, y, x)
-            return np.rollaxis(self.array[index], 0, 3)
+            y, x, s = index_tuple
+            return np.rollaxis(self.array[(s, y, x)], 0, 3)
         msg = f"Unsupported axes `{self.axes}`."
         raise ValueError(msg)
