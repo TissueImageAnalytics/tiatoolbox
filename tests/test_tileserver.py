@@ -961,6 +961,61 @@ def test_snapshot_inspection_checks_annotation_property(
         )
 
 
+@pytest.mark.parametrize(
+    ("name", "expected_status", "expected_message"),
+    [
+        ("absent.db", 404, "Snapshot overlay is unavailable."),
+        ("notes.txt", 422, "Unsupported snapshot overlay format."),
+    ],
+)
+def test_snapshot_inspection_rejects_unavailable_overlays(
+    tmp_path: Path,
+    name: str,
+    expected_status: int,
+    expected_message: str,
+) -> None:
+    """Distinguish a missing overlay from an existing unsupported file."""
+    (tmp_path / "notes.txt").write_text("notes", encoding="utf-8")
+    app = TileServer("Testing TileServer", {}, legacy=False, overlay_directory=tmp_path)
+
+    with app.test_client() as client:
+        response = client.post(
+            "/tileserver/overlay/types",
+            data={"overlay_path": f"overlays/{name}"},
+        )
+
+    assert response.status_code == expected_status
+    assert response.get_data(as_text=True) == expected_message
+
+
+def test_snapshot_inspection_accepts_tiled_image(remote_sample: Callable) -> None:
+    """A readable tiled image has no annotation types."""
+    path = Path(remote_sample("tiled-tiff-1-small-jpeg"))
+    app = TileServer(
+        "Testing TileServer",
+        {},
+        legacy=False,
+        overlay_directory=path.parent,
+    )
+
+    with app.test_client() as client:
+        response = client.post(
+            "/tileserver/overlay/types",
+            data={"overlay_path": f"overlays/{path.name}"},
+        )
+
+    assert response.status_code == 200
+    assert response.is_json
+    assert response.get_json() is None
+
+
+def test_annotation_store_rejects_unsupported_format(tmp_path: Path) -> None:
+    """Report the unsupported extension when opening an annotation store."""
+    message = r"Unsupported annotation overlay format: \.txt"
+    with pytest.raises(ValueError, match=message):
+        TileServer._open_annotation_store(tmp_path / "notes.txt")
+
+
 def test_snapshot_inspection_rejects_unreadable_image_overlay(tmp_path: Path) -> None:
     """Reject a damaged image overlay before the viewer switches slides."""
     (tmp_path / "damaged.png").write_bytes(b"unreadable image")
