@@ -3160,7 +3160,9 @@ def test_fsspec_json_wsi_reader_instantiation() -> None:
             "tiatoolbox.wsicore.wsireader.factory.is_valid_zarr_fsspec",
             return_value=True,
         ),
-        patch("tiatoolbox.wsicore.wsireader.base.FsspecJsonWSIReader") as mock_reader,
+        patch(
+            "tiatoolbox.wsicore.wsireader.fsspec_json.FsspecJsonWSIReader"
+        ) as mock_reader,
     ):
         WSIReader.open(input_path, mpp, power)
         mock_reader.assert_called_once_with(input_path, mpp=mpp, power=power)
