@@ -49,6 +49,7 @@ jobs:
 
     - name: Print ONNX Version Information
       run: |
+        python -c "import onnx; print('ONNX %s' % onnx.__version__)"
         python -c "import onnxruntime; print('ONNX Runtime %s' % onnxruntime.__version__)"
 
     - name: Test ONNX model with pytest
