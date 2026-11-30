@@ -191,4 +191,3 @@ def test_train_after_inference_mode() -> None:
     model.train()
     model(imgs).sum().backward()
     assert model.cls_token.grad is not None
-
