@@ -62,6 +62,7 @@ from tiatoolbox.wsicore.wsireader import (
     is_zarr,
     jp2,
     ngff,
+    tiff,
     transformed,
 )
 from tiatoolbox.wsicore.wsireader.detection import is_valid_zarr_fsspec
@@ -3115,7 +3116,7 @@ def test_post_proc_applied() -> None:
     mock_reader = SimpleNamespace(post_proc=mock_post_proc)
 
     # Create a delegate with the mock reader
-    delegate = wsireader.TIFFWSIReaderDelegate.__new__(wsireader.TIFFWSIReaderDelegate)
+    delegate = tiff.TIFFWSIReaderDelegate.__new__(tiff.TIFFWSIReaderDelegate)
     delegate.reader = mock_reader
 
     # Simulate the logic that includes the yellow line
