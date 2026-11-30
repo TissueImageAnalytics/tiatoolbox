@@ -1,0 +1,73 @@
+name: ONNX optional dependency tests
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [ develop, master, main ]
+    paths:
+      - 'tiatoolbox/models/architecture/onnx_model.py'
+      - 'tiatoolbox/models/__init__.py'
+      - 'tests/models/test_arch_onnx.py'
+      - 'pyproject.toml'
+      - '.github/workflows/onnx-tests.yml'
+  pull_request:
+    branches: [ develop, pre-release, master, main ]
+    paths:
+      - 'tiatoolbox/models/architecture/onnx_model.py'
+      - 'tiatoolbox/models/__init__.py'
+      - 'tests/models/test_arch_onnx.py'
+      - 'pyproject.toml'
+      - '.github/workflows/onnx-tests.yml'
+
+jobs:
+  test-onnx:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ matrix.python-version }}
+
+    - name: Install dependencies
+      run: |
+        sudo apt update
+        sudo apt-get install -y libopenjp2-7 libopenjp2-tools
+        python -m pip install --upgrade pip
+        pip install uv
+        uv pip install --system pytest pytest-cov
+        uv pip install --system torch torchvision --index-url https://pytorch.org
+        uv pip install --system -e ".[onnx]" onnx
+
+    - name: Print ONNX Version Information
+      run: |
+        python -c "import onnx; print('ONNX %s' % onnx.__version__)"
+        python -c "import onnxruntime; print('ONNX Runtime %s' % onnxruntime.__version__)"
+
+    - name: Test ONNX model with pytest
+      run: |
+        pytest tests/models/test_arch_onnx.py \
+          --basetemp={envtmpdir} \
+          --cov=tiatoolbox.models.architecture.onnx_model \
+          --cov-report=term \
+          --cov-report=xml \
+          --cov-config=pyproject.toml \
+          --capture=sys \
+          --maxfail=1
+
+    - name: Report test coverage to Codecov
+      uses: codecov/codecov-action@v4
+      env:
+        CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+      with:
+        files: coverage.xml
+        flags: onnx
+        fail_ci_if_error: false
