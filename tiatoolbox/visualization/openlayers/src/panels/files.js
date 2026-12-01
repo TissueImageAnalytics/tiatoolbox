@@ -16,6 +16,7 @@ function createFilesPanelController({
     onOverlaySelected,
     onClearSlide,
     onClearOverlays,
+    onToggleComparison,
     onOpen,
 }) {
     const fileSelectors =
@@ -60,11 +61,14 @@ function createFilesPanelController({
     clearSlideButton.disabled = true;
     clearOverlaysButton.disabled = true;
 
+    const compareButton = createFileActionButton("Compare current slide");
+    compareButton.addEventListener("click", onToggleComparison);
+
     fileActions.append(
         clearSlideButton,
         clearOverlaysButton,
+        compareButton,
     );
-
     container.append(
         fileSelectors,
         fileActions,
@@ -200,6 +204,8 @@ function createFilesPanelController({
     function updateActionState() {
         const slideLoaded = hasSlide();
 
+        compareButton.disabled = !slideLoaded;
+
         const overlaysLoaded =
             hasOverlays();
 
@@ -234,6 +240,7 @@ function createFilesPanelController({
         }
 
         slideSelect.disabled = true;
+        compareButton.disabled = true;
         overlaySelect.disabled = true;
         clearSlideButton.disabled = true;
         clearOverlaysButton.disabled = true;
@@ -354,6 +361,12 @@ function createFilesPanelController({
     updateActionState();
 
     return {
+        setComparisonOpen(open) {
+            compareButton.textContent = open
+                ? "Close comparison"
+                : "Compare current slide";
+        },
+
         setOpen,
         setSlide,
         updateActionState,

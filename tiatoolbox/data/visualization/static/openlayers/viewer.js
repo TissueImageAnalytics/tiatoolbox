@@ -17945,108 +17945,115 @@ function E_(e) {
 	}), t.disabled = !0, t;
 }
 // src/panels/files.js
-function D_({ panel: e, toggle: t, container: n, configuredSlides: r, configuredOverlays: i, getCurrentSlidePath: a, hasSlide: o, hasOverlays: s, onSlideSelected: c, onOverlaySelected: l, onClearSlide: u, onClearOverlays: d, onOpen: f }) {
-	let p = document.createElement("div");
-	p.className = "viewer-file-selectors";
-	let m = E_("Select slide"), h = E_("Load overlay");
-	p.append(m, h);
-	let g = document.createElement("div");
-	g.className = "viewer-file-actions";
-	function _(e) {
+function D_({ panel: e, toggle: t, container: n, configuredSlides: r, configuredOverlays: i, getCurrentSlidePath: a, hasSlide: o, hasOverlays: s, onSlideSelected: c, onOverlaySelected: l, onClearSlide: u, onClearOverlays: d, onToggleComparison: f, onOpen: p }) {
+	let m = document.createElement("div");
+	m.className = "viewer-file-selectors";
+	let h = E_("Select slide"), g = E_("Load overlay");
+	m.append(h, g);
+	let _ = document.createElement("div");
+	_.className = "viewer-file-actions";
+	function v(e) {
 		let t = document.createElement("button");
 		return t.type = "button", t.textContent = e, t;
 	}
-	let v = _("Clear Slide"), y = _("Clear Overlays");
-	v.disabled = !0, y.disabled = !0, g.append(v, y), n.append(p, g);
-	let b = document.getElementById("settings-snapshot-load");
-	if (b !== null) {
+	let y = v("Clear Slide"), b = v("Clear Overlays");
+	y.disabled = !0, b.disabled = !0;
+	let x = v("Compare current slide");
+	x.addEventListener("click", f), _.append(y, b, x), n.append(m, _);
+	let S = document.getElementById("settings-snapshot-load");
+	if (S !== null) {
 		let e = document.createElement("div");
 		e.className = "viewer-file-snapshot-section";
 		let t = document.createElement("div");
-		t.className = "viewer-file-actions viewer-file-snapshot-actions", t.append(b), e.append(t), n.append(e);
+		t.className = "viewer-file-actions viewer-file-snapshot-actions", t.append(S), e.append(t), n.append(e);
 	}
-	function x(n) {
-		if (n && f(), e.classList.toggle("hidden", !n), t.classList.toggle("active", n), t.innerHTML = n ? "<i class=\"fas fa-folder-open\"></i>" : "<i class=\"fas fa-folder\"></i>", !n) for (let t of e.querySelectorAll(".viewer-file-select.open")) t.close?.();
+	function C(n) {
+		if (n && p(), e.classList.toggle("hidden", !n), t.classList.toggle("active", n), t.innerHTML = n ? "<i class=\"fas fa-folder-open\"></i>" : "<i class=\"fas fa-folder\"></i>", !n) for (let t of e.querySelectorAll(".viewer-file-select.open")) t.close?.();
 	}
-	function S(e, t, n) {
+	function w(e, t, n) {
 		e.setFiles(t, n);
 	}
-	function C(e) {
+	function T(e) {
 		let t = Wg(e);
 		return i.files.filter((e) => (e.name.split(/[\\/]/).pop() ?? e.name).includes(t));
 	}
-	function w() {
+	function E() {
 		if (i.directory === null) {
-			S(h, [], "No overlay directory configured");
+			w(g, [], "No overlay directory configured");
 			return;
 		}
 		let e = a();
 		if (e === null) {
-			S(h, [], "Select slide first");
+			w(g, [], "Select slide first");
 			return;
 		}
-		let t = C(e);
-		S(h, t, t.length === 0 ? "No matching overlays" : "Load overlay");
-	}
-	function T(e) {
-		m.value = e;
-	}
-	function E() {
-		let e = o(), t = s(), n = a(), i = n !== null && C(n).length > 0;
-		v.disabled = !e, y.disabled = !e || !t, m.disabled = r.files.length === 0, h.disabled = !e || !i;
+		let t = T(e);
+		w(g, t, t.length === 0 ? "No matching overlays" : "Load overlay");
 	}
 	function D(e) {
-		e ? (m.disabled = !0, h.disabled = !0, v.disabled = !0, y.disabled = !0) : E();
+		h.value = e;
 	}
-	return m.addEventListener("change", async (e) => {
-		let t = e.detail ?? m.value;
-		if (t !== "") {
-			D(!0);
-			try {
-				await c(t), h.value = "";
-			} catch (e) {
-				console.error(e);
-			} finally {
-				D(!1);
-			}
-		}
-	}), h.addEventListener("change", async (e) => {
+	function O() {
+		let e = o();
+		x.disabled = !e;
+		let t = s(), n = a(), i = n !== null && T(n).length > 0;
+		y.disabled = !e, b.disabled = !e || !t, h.disabled = r.files.length === 0, g.disabled = !e || !i;
+	}
+	function k(e) {
+		e ? (h.disabled = !0, x.disabled = !0, g.disabled = !0, y.disabled = !0, b.disabled = !0) : O();
+	}
+	return h.addEventListener("change", async (e) => {
 		let t = e.detail ?? h.value;
 		if (t !== "") {
-			D(!0);
+			k(!0);
 			try {
-				await l(t), h.value = "";
+				await c(t), g.value = "";
 			} catch (e) {
 				console.error(e);
 			} finally {
-				D(!1);
+				k(!1);
 			}
 		}
-	}), v.addEventListener("click", async () => {
-		D(!0);
-		try {
-			await u(), m.value = "", h.value = "", w();
-		} catch (e) {
-			console.error(e);
-		} finally {
-			D(!1);
+	}), g.addEventListener("change", async (e) => {
+		let t = e.detail ?? g.value;
+		if (t !== "") {
+			k(!0);
+			try {
+				await l(t), g.value = "";
+			} catch (e) {
+				console.error(e);
+			} finally {
+				k(!1);
+			}
 		}
 	}), y.addEventListener("click", async () => {
-		D(!0);
+		k(!0);
 		try {
-			await d(), h.value = "";
+			await u(), h.value = "", g.value = "", E();
 		} catch (e) {
 			console.error(e);
 		} finally {
-			D(!1);
+			k(!1);
+		}
+	}), b.addEventListener("click", async () => {
+		k(!0);
+		try {
+			await d(), g.value = "";
+		} catch (e) {
+			console.error(e);
+		} finally {
+			k(!1);
 		}
 	}), t.addEventListener("click", () => {
-		x(e.classList.contains("hidden"));
-	}), S(m, r.files, r.directory === null ? "No slide directory configured" : "Select slide"), w(), E(), {
-		setOpen: x,
-		setSlide: T,
-		updateActionState: E,
-		updateOverlaySelect: w
+		C(e.classList.contains("hidden"));
+	}), w(h, r.files, r.directory === null ? "No slide directory configured" : "Select slide"), E(), O(), {
+		setComparisonOpen(e) {
+			x.textContent = e ? "Close comparison" : "Compare current slide";
+		},
+		setOpen: C,
+		setSlide: D,
+		updateActionState: O,
+		updateOverlaySelect: E
 	};
 }
 // src/panels/layers.js
@@ -18690,90 +18697,90 @@ var Cy = O_({
 	toggle: iv,
 	list: av,
 	getSlideLayer: () => Ab,
-	getCurrentSlidePath: () => ky,
-	getOverlayLayers: () => Ay,
-	onRemoveLayer: (e) => xx(e),
+	getCurrentSlidePath: () => Ay,
+	getOverlayLayers: () => jy,
+	onRemoveLayer: (e) => Sx(e),
 	onOpen() {
-		Tb.setOpen(!1), Eb.setOpen(!1);
+		Eb.setOpen(!1), Db.setOpen(!1);
 	}
-}), wy = JSON.parse(U_.dataset.layers ?? "[]"), Ty = null, Ey = Date.now(), Dy = Date.now(), Oy = null, ky = null, Ay = {}, jy = /* @__PURE__ */ new Map(), My = /* @__PURE__ */ new Set(), Ny = /* @__PURE__ */ new Map(), Py = /* @__PURE__ */ new Map(), Fy = /* @__PURE__ */ new Map(), Iy = /* @__PURE__ */ new Map(), Ly = /* @__PURE__ */ new Map(), Ry = "type", zy = null, By = null, Vy = "automatic", Hy = "viridis", Uy = [], Wy = /* @__PURE__ */ new Map(), Gy = !1;
-function Ky() {
+}), wy = JSON.parse(U_.dataset.layers ?? "[]"), Ty = null, Ey = Date.now(), Dy = Date.now(), Oy = null, ky = null, Ay = null, jy = {}, My = /* @__PURE__ */ new Map(), Ny = /* @__PURE__ */ new Set(), Py = /* @__PURE__ */ new Map(), Fy = /* @__PURE__ */ new Map(), Iy = /* @__PURE__ */ new Map(), Ly = /* @__PURE__ */ new Map(), Ry = /* @__PURE__ */ new Map(), zy = "type", By = null, Vy = null, Hy = "automatic", Uy = "viridis", Wy = [], Gy = /* @__PURE__ */ new Map(), Ky = !1;
+function qy() {
 	let e = /* @__PURE__ */ new Set();
-	for (let t of Fy.values()) for (let n of t) e.add(n);
+	for (let t of Iy.values()) for (let n of t) e.add(n);
 	return [...e];
 }
-function qy(e = Vy) {
+function Jy(e = Hy) {
 	return e === "automatic" || e === "custom" ? null : e;
 }
-function Jy() {
-	return [...Fy.entries()].map(([e, t]) => ({
+function Yy() {
+	return [...Iy.entries()].map(([e, t]) => ({
 		layerName: e,
 		annotationTypes: t
 	}));
 }
-function Yy() {
-	for (let [e, t] of Fy) if (t.length > 0) return {
+function Xy() {
+	for (let [e, t] of Iy) if (t.length > 0) return {
 		layerName: e,
 		annotationType: t[0]
 	};
 	return null;
 }
-async function Xy() {
-	let e = [...My];
+async function Zy() {
+	let e = [...Ny];
 	if (e.length === 0) return [];
 	let t = await Promise.all(e.map((e) => lg(e))), n = t[0].filter((e) => !["type", "class"].includes(e.toLowerCase()) && t.slice(1).every((t) => t.includes(e))), r = [];
 	for (let t of n) {
 		let n = V_((await Promise.all(e.map((e) => ug(e, t)))).flat());
-		n !== null && (Wy.set(t, n), r.push(t));
+		n !== null && (Gy.set(t, n), r.push(t));
 	}
 	return r.sort();
 }
-function Zy(e) {
-	let t = Wy.get(e);
+function Qy(e) {
+	let t = Gy.get(e);
 	if (t === void 0) throw Error(`Annotation property range is not available: ${e}`);
 	let [n, r] = t;
 	return n === r ? [n, n + 1] : t;
 }
-async function Qy(e) {
-	let t = Py.get(e);
+async function $y(e) {
+	let t = Fy.get(e);
 	if (t === void 0) throw Error(`Annotation colours are not available for layer: ${e}`);
 	await gg(e), await fg("type", e), await mg(null, e), await og(t, e);
 }
-async function $y({ refresh: e = !0 } = {}) {
-	await Promise.all([...My].map((e) => Qy(e))), Ry = "type", zy = null, By = null, await fb({ refresh: e });
+async function eb({ refresh: e = !0 } = {}) {
+	await Promise.all([...Ny].map((e) => $y(e))), zy = "type", By = null, Vy = null, await pb({ refresh: e });
 }
-async function eb() {
+async function tb() {
 	await gg(), await fg("type"), await mg(null);
 }
-async function tb(e, { refresh: t = !0 } = {}) {
-	let n = Zy(e);
-	await Promise.all([...My].map(async (t) => {
-		await gg(t), await fg(e, t), await pg(Hy, t), await mg(n, t);
-	})), Ry = "property", zy = e, By = null, await fb({ refresh: t });
+async function nb(e, { refresh: t = !0 } = {}) {
+	let n = Qy(e);
+	await Promise.all([...Ny].map(async (t) => {
+		await gg(t), await fg(e, t), await pg(Uy, t), await mg(n, t);
+	})), zy = "property", By = e, Vy = null, await pb({ refresh: t });
 }
-async function nb(e, t, n, { refresh: r = !0 } = {}) {
-	let i = Zy(n);
-	await Promise.all([...My].map((e) => Qy(e))), await hg(t, n, Hy, i, e), Ry = "secondary", zy = n, By = {
+async function rb(e, t, n, { refresh: r = !0 } = {}) {
+	let i = Qy(n);
+	await Promise.all([...Ny].map((e) => $y(e))), await hg(t, n, Uy, i, e), zy = "secondary", By = n, Vy = {
 		layerName: e,
 		annotationType: t
-	}, await fb({ refresh: r });
+	}, await pb({ refresh: r });
 }
-async function rb({ refresh: e = !0 } = {}) {
-	if (My.size === 0) await eb(), Uy = [], Wy.clear(), Ry = "type", zy = null, By = null, Eb.render();
+async function ib({ refresh: e = !0 } = {}) {
+	if (Ny.size === 0) await tb(), Wy = [], Gy.clear(), zy = "type", By = null, Vy = null, Db.render();
 	else {
-		if (Uy = [], Wy.clear(), Eb.render(), Uy = await Xy(), Ry === "property" && (zy === null || !Uy.includes(zy) ? await $y({ refresh: e }) : await tb(zy, { refresh: e })), Ry === "secondary") {
-			let t = By, n = t === null ? void 0 : Fy.get(t.layerName);
-			t === null || n === void 0 || !n.some((e) => Object.is(e, t.annotationType)) || zy === null || !Uy.includes(zy) ? await $y({ refresh: e }) : await nb(t.layerName, t.annotationType, zy, { refresh: e });
+		if (Wy = [], Gy.clear(), Db.render(), Wy = await Zy(), zy === "property" && (By === null || !Wy.includes(By) ? await eb({ refresh: e }) : await nb(By, { refresh: e })), zy === "secondary") {
+			let t = Vy, n = t === null ? void 0 : Iy.get(t.layerName);
+			t === null || n === void 0 || !n.some((e) => Object.is(e, t.annotationType)) || By === null || !Wy.includes(By) ? await eb({ refresh: e }) : await rb(t.layerName, t.annotationType, By, { refresh: e });
 		}
-		Eb.render();
+		Db.render();
 	}
 }
-async function ib(e, { refresh: t = !0 } = {}) {
-	let n = await cg(Ky(), qy(e)), r = [];
-	for (let [e, t] of Fy) {
-		let i = Py.get(e);
+async function ab(e, { refresh: t = !0 } = {}) {
+	let n = await cg(qy(), Jy(e)), r = [];
+	for (let [e, t] of Iy) {
+		let i = Fy.get(e);
 		if (i === void 0) continue;
-		let a = Ly.get(e), o = new Map(i);
+		let a = Ry.get(e), o = new Map(i);
 		for (let e of t) {
 			let t = n.get(e);
 			if (t === void 0) continue;
@@ -18796,19 +18803,19 @@ async function ib(e, { refresh: t = !0 } = {}) {
 	} catch (e) {
 		throw await Promise.allSettled(r.map(({ layerName: e, previousColours: t }) => og(t, e))), e;
 	}
-	for (let { layerName: e, updatedColours: t } of r) Py.set(e, t);
+	for (let { layerName: e, updatedColours: t } of r) Fy.set(e, t);
 	for (let [e, t] of n) {
-		let n = Ny.get(e);
-		Ny.set(e, [
+		let n = Py.get(e);
+		Py.set(e, [
 			t[0],
 			t[1],
 			t[2],
 			n?.[3] ?? t[3] ?? 1
 		]);
 	}
-	Vy = e, t && lb();
+	Hy = e, t && ub();
 }
-async function ab(e) {
+async function ob(e) {
 	let t;
 	try {
 		t = JSON.parse(await e.text());
@@ -18816,8 +18823,8 @@ async function ab(e) {
 		throw Error("Annotation colour file is not valid JSON.");
 	}
 	let { colorDict: n, layerColorDicts: r } = L_(t), i = [];
-	for (let [e, t] of Fy) {
-		let a = Py.get(e);
+	for (let [e, t] of Iy) {
+		let a = Fy.get(e);
 		if (a === void 0) continue;
 		let o = R_(a, t, n, r[e] ?? {});
 		i.push({
@@ -18831,13 +18838,13 @@ async function ab(e) {
 	} catch (e) {
 		throw await Promise.allSettled(i.map(({ layerName: e, previousColours: t }) => og(t, e))), e;
 	}
-	for (let { layerName: e, updatedColours: t } of i) Py.set(e, t);
-	Vy = "custom", lb();
+	for (let { layerName: e, updatedColours: t } of i) Fy.set(e, t);
+	Hy = "custom", ub();
 }
-function ob() {
+function sb() {
 	let e = /* @__PURE__ */ new Map(), t = {};
-	for (let [n, r] of Fy) {
-		let i = Py.get(n);
+	for (let [n, r] of Iy) {
+		let i = Fy.get(n);
 		if (i !== void 0) {
 			t[n] = z_(i, r).color_dict;
 			for (let t of r) {
@@ -18847,23 +18854,23 @@ function ob() {
 			}
 		}
 	}
-	let n = z_(e, Ky());
+	let n = z_(e, qy());
 	n.layer_color_dicts = t;
 	let r = `${JSON.stringify(n, null, 4)}\n`, i = new Blob([r], { type: "application/json" }), a = URL.createObjectURL(i), o = document.createElement("a");
 	o.href = a, o.download = "annotation_config.json", document.body.appendChild(o), o.click(), o.remove(), URL.revokeObjectURL(a);
 }
-function sb(e, t, n) {
+function cb(e, t, n) {
 	let r = new Map(t.map((e) => [e, !0])), i = new Map(t.map((e) => [e, n.get(e)?.[3] ?? 1]));
-	Py.set(e, n), Iy.set(e, r), Ly.set(e, i);
+	Fy.set(e, n), Ly.set(e, r), Ry.set(e, i);
 }
-function cb(e) {
-	Py.delete(e), Iy.delete(e), Ly.delete(e);
+function lb(e) {
+	Fy.delete(e), Ly.delete(e), Ry.delete(e);
 }
-function lb(e = null) {
+function ub(e = null) {
 	Dy += 1;
-	for (let t of My) {
+	for (let t of Ny) {
 		if (t === e) continue;
-		let n = Ay[t];
+		let n = jy[t];
 		if (n === void 0) continue;
 		let r = new gp({
 			url: `/tileserver/layer/${encodeURIComponent(t)}/${Ty}/zoomify/{TileGroup}/{z}-{x}-{y}@1x.jpg?v=${Dy}`,
@@ -18875,25 +18882,25 @@ function lb(e = null) {
 	}
 	$.render();
 }
-function ub(e, t) {
-	return Ry === "secondary" && By !== null ? e === By.layerName && Object.is(t, By.annotationType) : Iy.get(e)?.get(t) ?? !0;
+function db(e, t) {
+	return zy === "secondary" && Vy !== null ? e === Vy.layerName && Object.is(t, Vy.annotationType) : Ly.get(e)?.get(t) ?? !0;
 }
-async function db(e, { refresh: t = !0 } = {}) {
-	if (!My.has(e)) return;
-	let n = Fy.get(e) ?? [], r = Iy.get(e);
+async function fb(e, { refresh: t = !0 } = {}) {
+	if (!Ny.has(e)) return;
+	let n = Iy.get(e) ?? [], r = Ly.get(e);
 	if (r === void 0) throw Error(`Annotation visibility is not available for layer: ${e}`);
-	await ag(B_(n, Ry === "secondary" ? new Map(n.map((t) => [t, ub(e, t)])) : r), e), t && lb();
+	await ag(B_(n, zy === "secondary" ? new Map(n.map((t) => [t, db(e, t)])) : r), e), t && ub();
 }
-async function fb({ refresh: e = !0 } = {}) {
-	await Promise.all([...My].map((e) => db(e, { refresh: !1 }))), e && lb();
+async function pb({ refresh: e = !0 } = {}) {
+	await Promise.all([...Ny].map((e) => fb(e, { refresh: !1 }))), e && ub();
 }
-async function pb(e) {
-	let [t, n] = e, r = [...My].filter((e) => Ay[e]?.getVisible() !== !1).sort((e, t) => (Ay[t]?.getZIndex() ?? 0) - (Ay[e]?.getZIndex() ?? 0));
+async function mb(e) {
+	let [t, n] = e, r = [...Ny].filter((e) => jy[e]?.getVisible() !== !1).sort((e, t) => (jy[t]?.getZIndex() ?? 0) - (jy[e]?.getZIndex() ?? 0));
 	for (let e of r) {
 		let r = await dg(e, t, -n, { details: !0 });
 		if (Object.keys(r).length !== 0) {
 			if (r.id === void 0 || r.geometry === void 0 || r.properties === void 0) throw Error("Annotation inspection response is incomplete.");
-			if (r.properties.type === void 0 || ub(e, r.properties.type)) return {
+			if (r.properties.type === void 0 || db(e, r.properties.type)) return {
 				layerName: e,
 				annotationId: r.id,
 				geometry: r.geometry,
@@ -18903,7 +18910,7 @@ async function pb(e) {
 	}
 	return null;
 }
-function mb(e) {
+function hb(e) {
 	return {
 		box: "Bounding box (px)",
 		centroid: "Centroid (px)",
@@ -18911,7 +18918,7 @@ function mb(e) {
 		type: "Type"
 	}[e] ?? e;
 }
-function hb(e, t) {
+function gb(e, t) {
 	if (e === "prob" && typeof t == "number") return `${t.toFixed(4)} (${(t * 100).toFixed(2)}%)`;
 	if (e === "centroid" && Array.isArray(t) && t.length >= 2) {
 		let [e, n] = t;
@@ -18919,11 +18926,11 @@ function hb(e, t) {
 	}
 	return e === "box" && Array.isArray(t) && t.length === 4 ? `x: ${t[0]}–${t[2]}, y: ${t[1]}–${t[3]}` : Array.isArray(t) ? t.join(", ") : typeof t == "number" && !Number.isInteger(t) ? t.toFixed(4) : typeof t == "object" && t ? JSON.stringify(t) : String(t);
 }
-function gb(e, t, n) {
+function _b(e, t, n) {
 	let r = Math.max(8, W_.clientWidth - e.offsetWidth - 8), i = Math.max(8, W_.clientHeight - e.offsetHeight - 8);
 	e.style.left = `${Math.min(Math.max(t, 8), r)}px`, e.style.top = `${Math.min(Math.max(n, 8), i)}px`;
 }
-function _b(e, t) {
+function vb(e, t) {
 	let n = !1, r = 0, i = 0;
 	t.addEventListener("pointerdown", (a) => {
 		if (a.target.closest("button") !== null) return;
@@ -18933,14 +18940,14 @@ function _b(e, t) {
 	}), t.addEventListener("pointermove", (t) => {
 		if (!n) return;
 		let a = W_.getBoundingClientRect();
-		gb(e, t.clientX - a.left - r, t.clientY - a.top - i);
+		_b(e, t.clientX - a.left - r, t.clientY - a.top - i);
 	});
 	let a = () => {
 		n = !1, e.classList.remove("dragging");
 	};
 	t.addEventListener("pointerup", a), t.addEventListener("pointercancel", a);
 }
-function vb(e) {
+function yb(e) {
 	let t = new pa().readFeature({
 		type: "Feature",
 		geometry: e.geometry,
@@ -18949,7 +18956,7 @@ function vb(e) {
 	if (n === void 0) throw Error("Annotation geometry is not available.");
 	return n.scale(1, -1, [0, 0]), t;
 }
-function yb(e, t) {
+function bb(e, t) {
 	let n = document.createElement("aside");
 	n.className = "annotation-inspector";
 	let r = document.createElement("div");
@@ -18966,47 +18973,48 @@ function yb(e, t) {
 		let t = document.createElement("div");
 		t.className = "annotation-inspector-property";
 		let r = document.createElement("div");
-		r.className = "annotation-inspector-property-name", r.textContent = mb(e);
+		r.className = "annotation-inspector-property-name", r.textContent = hb(e);
 		let i = document.createElement("div");
-		i.className = "annotation-inspector-property-value", i.textContent = hb(e, n), t.append(r, i), s.appendChild(t);
+		i.className = "annotation-inspector-property-value", i.textContent = gb(e, n), t.append(r, i), s.appendChild(t);
 	}
 	return n.append(r, s), a.addEventListener("click", () => {
 		gy(e);
-	}), _b(n, r), n;
+	}), vb(n, r), n;
 }
-function bb(e, t, n) {
+function xb(e, t, n) {
 	let r = JSON.stringify([e.layerName, String(e.annotationId)]), i = Fv.checked;
 	i || _y();
 	let a = py.get(r), o = U_.getBoundingClientRect(), s = W_.getBoundingClientRect();
 	if (a !== void 0) {
-		a.order = n, py.delete(r), py.set(r, a), Cv.appendChild(a.card), gb(a.card, o.left - s.left + t[0] + 12, o.top - s.top + t[1] + 12);
+		a.order = n, py.delete(r), py.set(r, a), Cv.appendChild(a.card), _b(a.card, o.left - s.left + t[0] + 12, o.top - s.top + t[1] + 12);
 		return;
 	}
-	let c = vb(e), l = yb(r, e), u = i ? py.size * 18 : 0;
+	let c = yb(e), l = bb(r, e), u = i ? py.size * 18 : 0;
 	py.set(r, {
 		layerName: e.layerName,
 		feature: c,
 		card: l,
 		order: n
-	}), my.addFeature(c), Cv.appendChild(l), gb(l, o.left - s.left + t[0] + 12 + u, o.top - s.top + t[1] + 12 + u);
+	}), my.addFeature(c), Cv.appendChild(l), _b(l, o.left - s.left + t[0] + 12 + u, o.top - s.top + t[1] + 12 + u);
 }
-var xb = await Qh("slide"), Sb = await Qh("overlay"), Cb = Sb.config?.color_dict ?? {}, wb = Sb.config?.layer_color_dicts ?? {}, Tb = D_({
+var Sb = await Qh("slide"), Cb = await Qh("overlay"), wb = Cb.config?.color_dict ?? {}, Tb = Cb.config?.layer_color_dicts ?? {}, Eb = D_({
 	panel: ev,
 	toggle: tv,
 	container: nv,
-	configuredSlides: xb,
-	configuredOverlays: Sb,
-	getCurrentSlidePath: () => ky,
+	configuredSlides: Sb,
+	configuredOverlays: Cb,
+	getCurrentSlidePath: () => Ay,
 	hasSlide: () => Oy !== null,
-	hasOverlays: () => Object.keys(Ay).length > 0,
+	hasOverlays: () => Object.keys(jy).length > 0,
 	onSlideSelected: (e) => gx(e),
-	onOverlaySelected: (e) => bx(e),
+	onOverlaySelected: (e) => xx(e),
 	onClearSlide: () => mx(),
 	onClearOverlays: () => dx(),
+	onToggleComparison: yx,
 	onOpen() {
-		Cy.setOpen(!1), Eb.setOpen(!1);
+		Cy.setOpen(!1), Db.setOpen(!1);
 	}
-}), Eb = A_({
+}), Db = A_({
 	panel: ov,
 	toggle: sv,
 	list: cv,
@@ -19029,71 +19037,71 @@ var xb = await Qh("slide"), Sb = await Qh("overlay"), Cb = Sb.config?.color_dict
 	importButton: Ev,
 	importInput: Dv,
 	exportButton: Ov,
-	getAnnotationGroups: Jy,
-	getAnnotationTypes: Ky,
-	getDisplayMode: () => Ry,
-	getPalette: () => Vy,
-	getColourMap: () => Hy,
-	getAnnotationProperties: () => Uy,
-	getAnnotationProperty: () => zy,
-	getSecondaryType: () => By,
-	getPropertyRange: () => zy === null ? null : Wy.get(zy) ?? null,
-	getAnnotationColour: (e, t) => Py.get(e)?.get(t) ?? [
+	getAnnotationGroups: Yy,
+	getAnnotationTypes: qy,
+	getDisplayMode: () => zy,
+	getPalette: () => Hy,
+	getColourMap: () => Uy,
+	getAnnotationProperties: () => Wy,
+	getAnnotationProperty: () => By,
+	getSecondaryType: () => Vy,
+	getPropertyRange: () => By === null ? null : Gy.get(By) ?? null,
+	getAnnotationColour: (e, t) => Fy.get(e)?.get(t) ?? [
 		0,
 		0,
 		0,
 		1
 	],
-	isAnnotationTypeVisible: (e, t) => Iy.get(e)?.get(t) ?? !0,
-	getAnnotationOpacity: (e, t) => Ly.get(e)?.get(t) ?? 1,
-	getOpacityLinked: () => Gy,
+	isAnnotationTypeVisible: (e, t) => Ly.get(e)?.get(t) ?? !0,
+	getAnnotationOpacity: (e, t) => Ry.get(e)?.get(t) ?? 1,
+	getOpacityLinked: () => Ky,
 	async onPaletteChange(e) {
-		await ib(e);
+		await ab(e);
 	},
 	async onColourMapChange(e) {
-		let t = Hy;
-		Hy = e;
+		let t = Uy;
+		Uy = e;
 		try {
-			if (Ry === "property") {
-				if (zy === null) throw Error("No annotation property is selected.");
-				await tb(zy);
+			if (zy === "property") {
+				if (By === null) throw Error("No annotation property is selected.");
+				await nb(By);
 				return;
 			}
-			if (Ry === "secondary") {
-				if (zy === null || By === null) throw Error("Class + Property selection is not available.");
-				await nb(By.layerName, By.annotationType, zy);
+			if (zy === "secondary") {
+				if (By === null || Vy === null) throw Error("Class + Property selection is not available.");
+				await rb(Vy.layerName, Vy.annotationType, By);
 			}
 		} catch (e) {
-			throw Hy = t, e;
+			throw Uy = t, e;
 		}
 	},
 	async onDisplayModeChange(e) {
 		if (e === "type") {
-			await $y();
+			await eb();
 			return;
 		}
-		let t = zy ?? Uy[0];
+		let t = By ?? Wy[0];
 		if (t === void 0) throw Error("No annotation properties are available.");
-		if (e === "property") await tb(t);
+		if (e === "property") await nb(t);
 		else if (e === "secondary") {
-			let e = By ?? Yy();
+			let e = Vy ?? Xy();
 			if (e === null) throw Error("No annotation classes are available.");
-			await nb(e.layerName, e.annotationType, t);
+			await rb(e.layerName, e.annotationType, t);
 		} else throw Error(`Unknown annotation display mode: ${e}`);
 	},
 	async onPropertyChange(e) {
-		if (Ry === "secondary") {
-			if (By === null) throw Error("No secondary annotation class is selected.");
-			await nb(By.layerName, By.annotationType, e);
-		} else await tb(e);
+		if (zy === "secondary") {
+			if (Vy === null) throw Error("No secondary annotation class is selected.");
+			await rb(Vy.layerName, Vy.annotationType, e);
+		} else await nb(e);
 	},
 	async onSecondaryTypeChange(e, t) {
-		let n = zy ?? Uy[0];
+		let n = By ?? Wy[0];
 		if (n === void 0) throw Error("No annotation properties are available.");
-		await nb(e, t, n);
+		await rb(e, t, n);
 	},
 	async onColourChange(e, t, n) {
-		let r = Pg(n), i = Py.get(e);
+		let r = Pg(n), i = Fy.get(e);
 		if (i === void 0) throw Error(`Annotation colours are not available for layer: ${e}`);
 		let a = i.get(t)?.[3] ?? 1, o = new Map(i);
 		o.set(t, [
@@ -19101,24 +19109,24 @@ var xb = await Qh("slide"), Sb = await Qh("overlay"), Cb = Sb.config?.color_dict
 			r.g / 255,
 			r.b / 255,
 			a
-		]), await og(o, e), Py.set(e, o), Vy = "custom", lb();
+		]), await og(o, e), Fy.set(e, o), Hy = "custom", ub();
 	},
 	async onVisibilityChange(e, t, n) {
-		let r = Iy.get(e);
+		let r = Ly.get(e);
 		if (r === void 0) throw Error(`Annotation visibility is not available for layer: ${e}`);
 		let i = r.get(t) ?? !0;
 		r.set(t, n);
 		try {
-			await db(e);
+			await fb(e);
 		} catch (e) {
 			throw r.set(t, i), e;
 		}
 	},
 	async onOpacityChange(e, t, n) {
 		let r = [], i = (e, t) => {
-			let i = Ly.get(e);
+			let i = Ry.get(e);
 			if (i === void 0) throw Error(`Annotation opacity is not available for layer: ${e}`);
-			let a = Py.get(e);
+			let a = Fy.get(e);
 			if (a === void 0) throw Error(`Annotation colours are not available for layer: ${e}`);
 			let o = new Map(i), s = new Map(i), c = new Map(a);
 			for (let e of t) {
@@ -19138,59 +19146,59 @@ var xb = await Qh("slide"), Sb = await Qh("overlay"), Cb = Sb.config?.color_dict
 				updatedColours: c
 			});
 		};
-		if (Gy) for (let e of My) i(e, Fy.get(e) ?? []);
+		if (Ky) for (let e of Ny) i(e, Iy.get(e) ?? []);
 		else i(e, [t]);
 		try {
 			await Promise.all(r.map(({ layerName: e, updatedOpacities: t }) => sg(t, e)));
 		} catch (e) {
 			throw await Promise.allSettled(r.map(({ layerName: e, previousOpacities: t }) => sg(t, e))), e;
 		}
-		for (let { layerName: e, updatedOpacities: t, updatedColours: n } of r) Ly.set(e, t), Py.set(e, n);
-		lb();
+		for (let { layerName: e, updatedOpacities: t, updatedColours: n } of r) Ry.set(e, t), Fy.set(e, n);
+		ub();
 	},
 	async onOpacityLinkChange(e) {
-		Gy = e;
+		Ky = e;
 	},
 	async onSetAllVisibility(e) {
 		let t = /* @__PURE__ */ new Map();
-		for (let n of My) {
-			let r = Iy.get(n);
+		for (let n of Ny) {
+			let r = Ly.get(n);
 			if (r === void 0) throw Error(`Annotation visibility is not available for layer: ${n}`);
 			t.set(n, new Map(r));
-			let i = Fy.get(n) ?? [];
+			let i = Iy.get(n) ?? [];
 			for (let t of i) r.set(t, e);
 		}
 		try {
-			await Promise.all([...My].map((e) => db(e, { refresh: !1 })));
+			await Promise.all([...Ny].map((e) => fb(e, { refresh: !1 })));
 		} catch (e) {
-			for (let [e, n] of t) Iy.set(e, n);
-			throw await Promise.allSettled([...My].map((e) => db(e, { refresh: !1 }))), lb(), e;
+			for (let [e, n] of t) Ly.set(e, n);
+			throw await Promise.allSettled([...Ny].map((e) => fb(e, { refresh: !1 }))), ub(), e;
 		}
-		lb();
+		ub();
 	},
 	async onImport(e) {
-		await ab(e);
+		await ob(e);
 	},
 	onExport() {
-		ob();
+		sb();
 	},
 	onOpen() {
-		Tb.setOpen(!1), Cy.setOpen(!1);
+		Eb.setOpen(!1), Cy.setOpen(!1);
 	}
 });
-Tb.setOpen(!0);
-var Db = new URLSearchParams(window.location.search), Ob = Db.get("slide") ?? (wy.length === 0 ? xb.files[0]?.path ?? null : null);
+Eb.setOpen(!0);
+var Ob = new URLSearchParams(window.location.search).get("slide") ?? (wy.length === 0 ? Sb.files[0]?.path ?? null : null);
 if (Ob !== null) {
-	ky = Ob, Ty = await Xh();
+	Ay = Ob, Ty = await Xh();
 	let e = await Zh(Ob);
-	Oy = e, Tb.setSlide(Ob), Tb.updateOverlaySelect(), wy = [{
+	Oy = e, Eb.setSlide(Ob), Eb.updateOverlaySelect(), wy = [{
 		name: "slide",
 		url: `/tileserver/layer/slide/${Ty}/zoomify/{TileGroup}/{z}-{x}-{y}@1x.jpg?v=${Ey}`,
 		size: e.slide_dimensions,
 		mpp: e.mpp[0]
 	}];
 } else wy.length === 0 && (Ty = await Xh());
-Tb.updateActionState();
+Eb.updateActionState();
 var kb = wy.map((e) => {
 	let t = new gp({
 		url: e.url,
@@ -19261,25 +19269,25 @@ var Lb = new ds({
 	interactions: Cf({ mouseWheelZoom: !1 })
 }), Rb = null;
 async function zb(e) {
-	l_(e, My, Fy);
+	l_(e, Ny, Iy);
 	for (let t of e.layers) {
 		let e = new Map(t.types.map((e) => [e.annotationType, [...e.colour]])), n = new Map(t.types.map((e) => [e.annotationType, e.visible])), r = new Map(t.types.map((e) => [e.annotationType, e.opacity]));
-		Py.set(t.name, e), Iy.set(t.name, n), Ly.set(t.name, r), await sg(r, t.name);
+		Fy.set(t.name, e), Ly.set(t.name, n), Ry.set(t.name, r), await sg(r, t.name);
 	}
-	if (Vy = "custom", Hy = e.colourMap, e.displayMode === "type") await $y({ refresh: !1 });
-	else if (e.displayMode === "property") await tb(e.property, { refresh: !1 });
+	if (Hy = "custom", Uy = e.colourMap, e.displayMode === "type") await eb({ refresh: !1 });
+	else if (e.displayMode === "property") await nb(e.property, { refresh: !1 });
 	else {
 		let t = e.secondarySelection;
-		await nb(t.layerName, t.annotationType, e.property, { refresh: !1 });
+		await rb(t.layerName, t.annotationType, e.property, { refresh: !1 });
 	}
-	lb(), Eb.render();
+	ub(), Db.render();
 }
 async function Bb(e) {
 	await gx(e.slide.path);
 	let t = [...e.overlays].sort((e, t) => e.order - t.order);
 	for (let e of t) {
-		await bx(e.path);
-		let t = c_(Ay, e.name);
+		await xx(e.path);
+		let t = c_(jy, e.name);
 		t.setVisible(e.visible), t.setOpacity(e.opacity), t.setZIndex(e.zIndex ?? void 0);
 	}
 	await zb(e.annotations), Cy.render(), Xv.checked = e.scaleBar.enabled, Y_.checked = e.scaleBar.included, oy.value = e.scaleBar.colour, sy.value = e.scaleBar.opacity.toString(), ly.value = e.scaleBar.size, uy.value = e.scaleBar.units, Zb.updateSize();
@@ -19287,8 +19295,8 @@ async function Bb(e) {
 	n.setCenter(e.viewport.centre), n.setZoom(e.viewport.zoom), n.setRotation(e.viewport.rotation);
 }
 function Vb() {
-	let e = [...My].map((e) => {
-		let t = Fy.get(e) ?? [], n = Py.get(e), r = Iy.get(e), i = Ly.get(e);
+	let e = [...Ny].map((e) => {
+		let t = Iy.get(e) ?? [], n = Fy.get(e), r = Ly.get(e), i = Ry.get(e);
 		return {
 			name: e,
 			types: t.map((e) => ({
@@ -19305,17 +19313,17 @@ function Vb() {
 		};
 	});
 	return {
-		displayMode: Ry,
-		property: zy,
-		secondarySelection: By === null ? null : { ...By },
-		colourMap: Hy,
+		displayMode: zy,
+		property: By,
+		secondarySelection: Vy === null ? null : { ...Vy },
+		colourMap: Uy,
 		layers: e
 	};
 }
 function Hb() {
-	let e = $.getView(), t = e.getCenter(), n = $.getLayers().getArray(), r = Object.entries(Ay).filter(([e]) => !/\.(mha|npy)$/i.test(jy.get(e) ?? "")).map(([e, t]) => ({
+	let e = $.getView(), t = e.getCenter(), n = $.getLayers().getArray(), r = Object.entries(jy).filter(([e]) => !/\.(mha|npy)$/i.test(My.get(e) ?? "")).map(([e, t]) => ({
 		name: e,
-		path: jy.get(e) ?? null,
+		path: My.get(e) ?? null,
 		visible: t.getVisible(),
 		opacity: t.getOpacity(),
 		zIndex: t.getZIndex() ?? null,
@@ -19323,7 +19331,7 @@ function Hb() {
 	})).sort((e, t) => e.order - t.order);
 	return {
 		version: 1,
-		slide: { path: ky },
+		slide: { path: Ay },
 		viewport: {
 			centre: t === void 0 ? null : [...t],
 			zoom: e.getZoom() ?? null,
@@ -19345,8 +19353,8 @@ var Ub = d_({
 	button: K_,
 	hasSlide: () => Oy !== null,
 	async onSnapshot() {
-		if (ky === null) return;
-		let e = await qg($, Y_.checked ? Rb?.element ?? null : null), t = `${Wg(ky)}_snapshot`, n = e;
+		if (Ay === null) return;
+		let e = await qg($, Y_.checked ? Rb?.element ?? null : null), t = `${Wg(Ay)}_snapshot`, n = e;
 		if (X_.checked) {
 			let t = Qg(Hb());
 			n = new Blob([
@@ -19471,29 +19479,29 @@ if (lx(jb !== null), sx(), jb !== null) {
 $.on("moveend", () => {
 	px(), qb.updateZoomLevel();
 }), $.on("singleclick", async (e) => {
-	if (!Pv.checked || My.size === 0) return;
+	if (!Pv.checked || Ny.size === 0) return;
 	fy += 1;
 	let t = fy, n = dy, r = Fv.checked;
 	try {
-		let i = await pb(e.coordinate);
-		if (n !== dy || !Pv.checked || My.size === 0 || !r && t !== fy || i === null) return;
-		bb(i, e.pixel, t);
+		let i = await mb(e.coordinate);
+		if (n !== dy || !Pv.checked || Ny.size === 0 || !r && t !== fy || i === null) return;
+		xb(i, e.pixel, t);
 	} catch (e) {
 		if (n !== dy) return;
 		console.error("Failed to inspect annotation.", e);
 	}
 });
 function ux() {
-	for (let e of Object.values(Ay)) {
+	for (let e of Object.values(jy)) {
 		e.setSource(null), $.removeLayer(e);
 		let t = kb.indexOf(e);
 		t !== -1 && kb.splice(t, 1);
 	}
-	for (let e of Object.keys(Ay)) delete Ay[e];
-	jy.clear(), My.clear(), Fy.clear(), Py.clear(), Iy.clear(), Ly.clear(), by(), Ry = "type", zy = null, By = null, Uy = [], Wy.clear(), Eb.render(), Cy.render(), Tb.updateActionState();
+	for (let e of Object.keys(jy)) delete jy[e];
+	My.clear(), Ny.clear(), Iy.clear(), Fy.clear(), Ly.clear(), Ry.clear(), by(), zy = "type", By = null, Vy = null, Wy = [], Gy.clear(), Db.render(), Cy.render(), Eb.updateActionState();
 }
 async function dx() {
-	await eg(), ux(), await eb();
+	await eg(), ux(), await tb();
 }
 function fx() {
 	let e = new URLSearchParams(window.location.search), t = Number(e.get("x")), n = Number(e.get("y")), r = Number(e.get("zoom"));
@@ -19503,17 +19511,17 @@ function fx() {
 	};
 }
 function px() {
-	if (ky === null) return;
+	if (Ay === null) return;
 	let e = $.getView(), t = e.getCenter(), n = e.getZoom();
 	if (t === void 0 || n === void 0) return;
 	let r = new URL(window.location.href);
-	r.searchParams.set("slide", ky), r.searchParams.set("x", t[0].toFixed(2)), r.searchParams.set("y", t[1].toFixed(2)), r.searchParams.set("zoom", n.toString());
+	r.searchParams.set("slide", Ay), r.searchParams.set("x", t[0].toFixed(2)), r.searchParams.set("y", t[1].toFixed(2)), r.searchParams.set("zoom", n.toString());
 	let i = r.searchParams.toString().replace(/%2F/gi, "/");
 	window.history.replaceState({}, "", `${r.pathname}?${i}${r.hash}`);
 }
 async function mx() {
 	if (Ty === null) throw Error("No TileServer session is available.");
-	await tg(), ux(), await eb(), ky = null, Oy = null, wy.length = 0, Ey += 1, Dy += 1, Ab.setSource(null), Qb.setSource(null), Cy.render();
+	await tg(), ux(), await tb(), Ay = null, Oy = null, wy.length = 0, Ey += 1, Dy += 1, Ab.setSource(null), Qb.setSource(null), Cy.render();
 	let e = [
 		0,
 		-1,
@@ -19538,12 +19546,12 @@ async function mx() {
 	});
 	$.setView(r), Qb.setView(n, e), rx.setProjection(n, { preserveActive: !1 });
 	let i = new URL(window.location.href);
-	i.search = "", i.hash = "", window.history.replaceState({}, "", i), lx(!1), qb.updateZoomLevel(), Tb.updateActionState(), Ub.updateButton();
+	i.search = "", i.hash = "", window.history.replaceState({}, "", i), lx(!1), qb.updateZoomLevel(), Eb.updateActionState(), Ub.updateButton();
 }
 async function hx(e) {
 	if (Ty === null) throw Error("Dynamic slide switching requires a TileServer session.");
 	let t = await Zh(e);
-	ux(), await eb(), Oy = t, ky = e, Tb.setSlide(e), Tb.updateOverlaySelect(), Tb.updateActionState(), Ey += 1;
+	ux(), await tb(), Oy = t, Ay = e, Eb.setSlide(e), Eb.updateOverlaySelect(), Eb.updateActionState(), Ey += 1;
 	let n = H_(Ty, t, Ey), r = n.getTileGrid(), i = r.getExtent(), a = r.getResolutions(), o = new Zt({
 		code: "ZoomifyProjection",
 		units: "pixels",
@@ -19573,6 +19581,7 @@ async function gx(e) {
 }
 Cy.render();
 function _x(e) {
+	ky?.();
 	let t = document.getElementById("comparison-map");
 	t.hidden = !1, W_.classList.add("dual-view-active"), $.updateSize();
 	let n = new Nf({
@@ -19581,15 +19590,25 @@ function _x(e) {
 		view: $.getView(),
 		controls: []
 	});
-	e.once("change:source", () => {
-		n.dispose(), t.hidden = !0, W_.classList.remove("dual-view-active"), $.updateSize();
-	});
+	function r() {
+		e.un("change:source", r), n.dispose(), t.hidden = !0, W_.classList.remove("dual-view-active"), $.updateSize(), ky = null, Eb.setComparisonOpen(!1);
+	}
+	ky = r, e.on("change:source", r), Eb.setComparisonOpen(!0);
 }
 function vx() {
-	Db.get("compare") === "slide" && Ab.getSource() !== null && _x(Ab);
+	new URL(window.location.href).searchParams.get("compare") === "slide" && Ab.getSource() !== null && _x(Ab);
+}
+function yx() {
+	let e = new URL(window.location.href);
+	if (ky !== null) ky(), e.searchParams.delete("compare");
+	else {
+		if (Ab.getSource() === null) return;
+		_x(Ab), e.searchParams.set("compare", "slide");
+	}
+	window.history.replaceState(window.history.state, "", e);
 }
 vx();
-async function yx(e, t = null) {
+async function bx(e, t = null) {
 	if (Ty === null || Oy === null) throw Error("Dynamic overlay loading requires a loaded slide.");
 	let n = e.split(".").pop().toLowerCase(), r = n === "npy" || n === "mha", i = Wg(e), a = new URLSearchParams(window.location.search).get("compare");
 	if (r && (t === null || i !== a)) throw Error("Registration comparison requires a moving layer and a matching compare name.");
@@ -19597,53 +19616,53 @@ async function yx(e, t = null) {
 		"db",
 		"dat",
 		"geojson"
-	].includes(n), s = My.has(i);
+	].includes(n), s = Ny.has(i);
 	if (i === "slide") throw Error("The overlay name \"slide\" is reserved.");
 	let c = await ng(e, i, r ? t : null);
 	if (s && (hy(), vy(i)), o) {
-		My.add(i);
+		Ny.add(i);
 		let e = [...new Set(c)];
-		Fy.set(i, e);
+		Iy.set(i, e);
 		let t = /* @__PURE__ */ new Map(), n = {
-			...Cb,
-			...wb[i] ?? {}
+			...wb,
+			...Tb[i] ?? {}
 		}, r = e.some((e) => Object.hasOwn(n, String(e)));
-		await P_(t, e, (e) => cg(e, qy()), n), r && (Vy = "custom");
-		for (let [e, n] of t) Ny.has(e) || Ny.set(e, n);
-		sb(i, e, t), await sg(Ly.get(i), i), Vy === "custom" ? Ry === "type" && await og(Py.get(i), i) : await ib(Vy, { refresh: !1 });
-	} else s && (My.delete(i), Fy.delete(i), cb(i));
-	o || s ? (await rb({ refresh: !1 }), o && await db(i, { refresh: !1 }), lb(i)) : Dy += 1, jy.set(i, e);
+		await P_(t, e, (e) => cg(e, Jy()), n), r && (Hy = "custom");
+		for (let [e, n] of t) Py.has(e) || Py.set(e, n);
+		cb(i, e, t), await sg(Ry.get(i), i), Hy === "custom" ? zy === "type" && await og(Fy.get(i), i) : await ab(Hy, { refresh: !1 });
+	} else s && (Ny.delete(i), Iy.delete(i), lb(i));
+	o || s ? (await ib({ refresh: !1 }), o && await fb(i, { refresh: !1 }), ub(i)) : Dy += 1, My.set(i, e);
 	let l = new gp({
 		url: `/tileserver/layer/${encodeURIComponent(i)}/${Ty}/zoomify/{TileGroup}/{z}-{x}-{y}@1x.jpg?v=${Dy}`,
 		size: Oy.slide_dimensions,
 		crossOrigin: "anonymous",
 		zDirection: -1
 	});
-	if (Ay[i] !== void 0) Ay[i].setSource(l), Ay[i].setVisible(!0);
+	if (jy[i] !== void 0) jy[i].setSource(l), jy[i].setVisible(!0);
 	else {
-		let e = [Ab, ...Object.values(Ay)], t = Math.max(...e.map((e) => e.getZIndex() ?? 0)), n = new Cs({
+		let e = [Ab, ...Object.values(jy)], t = Math.max(...e.map((e) => e.getZIndex() ?? 0)), n = new Cs({
 			title: i,
 			source: l,
 			opacity: .75
 		});
-		n.setZIndex(t + 1), Ay[i] = n, $.addLayer(n), kb.push(n);
+		n.setZIndex(t + 1), jy[i] = n, $.addLayer(n), kb.push(n);
 	}
 	if (!o && i === a) {
-		let e = Ay[i];
+		let e = jy[i];
 		e.setVisible(!1), _x(e);
 	}
-	return Cy.render(), Tb.updateActionState(), c;
+	return Cy.render(), Eb.updateActionState(), c;
 }
-async function bx(e, t = null) {
+async function xx(e, t = null) {
 	Gb.begin();
 	try {
-		return await yx(e, t);
+		return await bx(e, t);
 	} finally {
 		Gb.end();
 	}
 }
-async function xx(e) {
-	let t = Ay[e], n = My.has(e);
+async function Sx(e) {
+	let t = jy[e], n = Ny.has(e);
 	if (t === void 0) throw Error(`Overlay is not loaded: ${e}`);
 	let r = t.getSource();
 	t.setVisible(!1), t.setSource(null), $.removeLayer(t);
@@ -19653,14 +19672,14 @@ async function xx(e) {
 		throw t.setSource(r), t.setVisible(!0), $.addLayer(t), e;
 	}
 	let i = kb.indexOf(t);
-	i !== -1 && kb.splice(i, 1), My.delete(e), Fy.delete(e), cb(e), delete Ay[e], jy.delete(e), n && (hy(), vy(e), await rb({ refresh: !1 }), lb()), Cy.render(), Tb.updateActionState();
+	i !== -1 && kb.splice(i, 1), Ny.delete(e), Iy.delete(e), lb(e), delete jy[e], My.delete(e), n && (hy(), vy(e), await ib({ refresh: !1 }), ub()), Cy.render(), Eb.updateActionState();
 }
-async function Sx(e) {
-	if (My.size === 0) throw Error("No annotation overlay is loaded.");
+async function Cx(e) {
+	if (Ny.size === 0) throw Error("No annotation overlay is loaded.");
 	let t = e instanceof Map ? [...e.entries()] : Object.entries(e), n = new Map(t);
-	await og(n), Ny.clear();
-	for (let [e, t] of n) Ny.set(e, t);
-	lb();
+	await og(n), Py.clear();
+	for (let [e, t] of n) Py.set(e, t);
+	ub();
 }
 Object.assign(window, {
 	clearOverlays: dx,
@@ -19671,20 +19690,20 @@ Object.assign(window, {
 	layerSwitcher: ex,
 	layers: kb,
 	layersData: wy,
-	loadOverlay: bx,
+	loadOverlay: xx,
 	map: $,
 	mousePositionControl: Yb,
-	overlayLayers: Ay,
+	overlayLayers: jy,
 	overviewMapControl: $b,
 	projection: Pb,
-	removeOverlay: xx,
+	removeOverlay: Sx,
 	removeSlide: mx,
 	resolutions: Mb,
 	rotate: Xb,
 	scaleLineControl: Rb,
 	screenSpaceGraticule: nx,
 	screenSpaceGraticuleToggle: ax,
-	setAnnotationColors: Sx,
+	setAnnotationColors: Cx,
 	switchSlide: gx,
 	view: Lb
 });

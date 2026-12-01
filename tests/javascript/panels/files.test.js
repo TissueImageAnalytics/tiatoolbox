@@ -95,6 +95,7 @@ function createHarness({
     onOverlaySelected,
     onClearSlide,
     onClearOverlays,
+    onToggleComparison = vi.fn(),
     onOpen,
 } = {}) {
     const state =
@@ -174,6 +175,7 @@ function createHarness({
                 clearSlide,
             onClearOverlays:
                 clearOverlays,
+            onToggleComparison,
             onOpen: open,
         });
 
@@ -437,6 +439,34 @@ describe("controller state", () => {
             getLabel(slideSelect)
                 .textContent,
         ).toBe("CMU-2.svs");
+    });
+
+    it("enables comparison for a loaded slide and labels the active pane", () => {
+        const onToggleComparison = vi.fn();
+        const { container, controller, state } = createHarness({ onToggleComparison });
+        const button = [...container.querySelectorAll("button")].find(
+            (item) => item.textContent === "Compare current slide",
+        );
+
+        expect(button.disabled).toBe(true);
+        button.click();
+        expect(onToggleComparison).not.toHaveBeenCalled();
+
+        state.currentSlidePath = "/slides/CMU-1.svs";
+        state.slideLoaded = true;
+        controller.updateActionState();
+
+        expect(button.disabled).toBe(false);
+        button.click();
+        expect(onToggleComparison).toHaveBeenCalledTimes(1);
+
+        controller.setComparisonOpen(true);
+        expect(button.textContent).toBe("Close comparison");
+        button.click();
+        expect(onToggleComparison).toHaveBeenCalledTimes(2);
+
+        controller.setComparisonOpen(false);
+        expect(button.textContent).toBe("Compare current slide");
     });
 
     it("updates the clear action state", () => {

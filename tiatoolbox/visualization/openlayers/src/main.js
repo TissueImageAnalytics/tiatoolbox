@@ -747,6 +747,7 @@ let sessionId = null;
 let slideVersion = Date.now();
 let overlayVersion = Date.now();
 let currentSlideInfo = null;
+let closeLinkedComparison = null;
 let currentSlidePath = null;
 const overlayLayers = {};
 const overlayPaths = new Map();
@@ -2326,6 +2327,8 @@ const filesPanelController =
 
         onClearOverlays: () =>
             clearOverlays(),
+
+        onToggleComparison: toggleSlideComparison,
 
         onOpen() {
             layersPanelController.setOpen(false);
@@ -4091,6 +4094,8 @@ async function switchSlide(slidePath) {
 layersPanelController.render();
 
 function showLinkedComparison(layer) {
+    closeLinkedComparison?.();
+
     const comparisonTarget = document.getElementById("comparison-map");
 
     comparisonTarget.hidden = false;
@@ -4104,18 +4109,45 @@ function showLinkedComparison(layer) {
         controls: [],
     });
 
-    layer.once("change:source", () => {
+    function close() {
+        layer.un("change:source", close);
         comparisonMap.dispose();
         comparisonTarget.hidden = true;
         viewerApp.classList.remove("dual-view-active");
         map.updateSize();
-    });
+        closeLinkedComparison = null;
+        filesPanelController.setComparisonOpen(false);
+    }
+
+    closeLinkedComparison = close;
+    layer.on("change:source", close);
+    filesPanelController.setComparisonOpen(true);
 }
 
 function showCurrentSlideComparison() {
-    if (params.get("compare") === "slide" && slideLayer.getSource() !== null) {
+    const url = new URL(window.location.href);
+
+    if (url.searchParams.get("compare") === "slide" && slideLayer.getSource() !== null) {
         showLinkedComparison(slideLayer);
     }
+}
+
+function toggleSlideComparison() {
+    const url = new URL(window.location.href);
+
+    if (closeLinkedComparison !== null) {
+        closeLinkedComparison();
+        url.searchParams.delete("compare");
+    } else {
+        if (slideLayer.getSource() === null) {
+            return;
+        }
+
+        showLinkedComparison(slideLayer);
+        url.searchParams.set("compare", "slide");
+    }
+
+    window.history.replaceState(window.history.state, "", url);
 }
 
 showCurrentSlideComparison();
