@@ -11,7 +11,7 @@ import pytest
 from defusedxml import ElementTree
 from PIL import Image
 
-from tiatoolbox.wsicore.wsireader import base, tiff
+from tiatoolbox.wsicore.wsireader import base, tiff, virtual
 from tiatoolbox.wsicore.wsireader.factory import try_tiff
 
 if TYPE_CHECKING:
@@ -165,7 +165,7 @@ def test_tiffreader_fallback_to_virtual(
     cv2.imwrite(str(dummy_file), dummy_img)
 
     reader = try_tiff(dummy_file, ".tiff", None, None, None)
-    assert isinstance(reader, wsireader.VirtualWSIReader)
+    assert isinstance(reader, virtual.VirtualWSIReader)
 
 
 def test_try_tiff_raises_other_value_error(

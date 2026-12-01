@@ -8,7 +8,6 @@ from .annotation_store import AnnotationStoreReader
 
 # Import base classes and utility functions
 from .base import (
-    VirtualWSIReader,
     WSIReader,
     _handle_tiff_wsi,
     _handle_virtual_wsi,
@@ -23,6 +22,7 @@ from .ngff import ArrayView, NGFFWSIReader
 from .openslide import OpenSlideWSIReader
 from .tiff import TIFFWSIReader, TIFFWSIReaderDelegate
 from .transformed import TransformedWSIReader
+from .virtual import VirtualWSIReader
 
 __all__ = [
     "AnnotationStoreReader",
