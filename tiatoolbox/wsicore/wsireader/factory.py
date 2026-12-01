@@ -20,7 +20,6 @@ if TYPE_CHECKING:  # pragma: no cover
 
     from tiatoolbox.type_hints import WSIPostProc
 
-    from . import VirtualWSIReader
     from .annotation_store import AnnotationStoreReader
     from .base import (
         WSIReader,
@@ -31,6 +30,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from .openslide import OpenSlideWSIReader
     from .tiff import TIFFWSIReader
     from .types import WSIReaderExtraParams, WSIReaderParams
+    from .virtual import VirtualWSIReader
 
 
 def open_wsi(
