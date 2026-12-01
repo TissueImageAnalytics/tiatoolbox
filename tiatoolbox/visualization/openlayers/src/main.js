@@ -3337,6 +3337,9 @@ function createSnapshotMetadata() {
 
     const overlays =
         Object.entries(overlayLayers)
+            .filter(([layerName]) =>
+                !/\.(mha|npy)$/i.test(overlayPaths.get(layerName) ?? ""),
+            )
             .map(([layerName, layer]) => ({
                 name: layerName,
                 path:
@@ -4086,7 +4089,7 @@ async function switchSlide(slidePath) {
 
 layersPanelController.render();
 
-async function loadOverlayImpl(overlayPath) {
+async function loadOverlayImpl(overlayPath, movingLayer = null) {
     if (sessionId === null || currentSlideInfo === null) {
         throw new Error(
             "Dynamic overlay loading requires a loaded slide.",
@@ -4098,17 +4101,20 @@ async function loadOverlayImpl(overlayPath) {
         .pop()
         .toLowerCase();
 
-    if (extension === "npy" || extension === "mha") {
+    const isRegistration = extension === "npy" || extension === "mha";
+    const layerName = getFileStem(overlayPath);
+    const comparisonName = new URLSearchParams(window.location.search)
+        .get("compare");
+
+    if (isRegistration && (movingLayer === null || layerName !== comparisonName)) {
         throw new Error(
-            "Registration overlays are not supported yet.",
+            "Registration comparison requires a moving layer and a matching compare name.",
         );
     }
 
     const isAnnotation = ["db", "dat", "geojson"].includes(
         extension,
     );
-
-    const layerName = getFileStem(overlayPath);
     const wasAnnotation =
         annotationLayerNames.has(layerName);
 
@@ -4121,6 +4127,7 @@ async function loadOverlayImpl(overlayPath) {
     const result = await loadTileServerOverlay(
         overlayPath,
         layerName,
+        isRegistration ? movingLayer : null,
     );
 
     if (wasAnnotation) {
@@ -4298,6 +4305,30 @@ async function loadOverlayImpl(overlayPath) {
         layers.push(overlayLayer);
     }
 
+    if (!isAnnotation && layerName === comparisonName) {
+        const comparisonTarget = document.getElementById("comparison-map");
+        const overlayLayer = overlayLayers[layerName];
+
+        comparisonTarget.hidden = false;
+        viewerApp.classList.add("dual-view-active");
+        overlayLayer.setVisible(false);
+        map.updateSize();
+
+        const comparisonMap = new OlMap({
+            target: comparisonTarget,
+            layers: [new TileLayer({ source })],
+            view: map.getView(),
+            controls: [],
+        });
+
+        overlayLayer.once("change:source", () => {
+            comparisonMap.dispose();
+            comparisonTarget.hidden = true;
+            viewerApp.classList.remove("dual-view-active");
+            map.updateSize();
+        });
+    }
+
     layersPanelController.render();
 
     filesPanelController.updateActionState();
@@ -4305,11 +4336,11 @@ async function loadOverlayImpl(overlayPath) {
     return result;
 }
 
-async function loadOverlay(overlayPath) {
+async function loadOverlay(overlayPath, movingLayer = null) {
     loadingIndicatorController.begin();
 
     try {
-        return await loadOverlayImpl(overlayPath);
+        return await loadOverlayImpl(overlayPath, movingLayer);
     } finally {
         loadingIndicatorController.end();
     }

@@ -24,6 +24,7 @@ from shapely.geometry import Point, mapping
 from tiatoolbox import data, logger
 from tiatoolbox.annotation import AnnotationStore, SQLiteStore
 from tiatoolbox.tools.pyramid import AnnotationTileGenerator, ZoomifyGenerator
+from tiatoolbox.tools.registration.wsi_registration import AffineWSITransformer
 from tiatoolbox.utils.exceptions import FileNotSupportedError
 from tiatoolbox.utils.misc import store_from_dat
 from tiatoolbox.utils.postproc_defs import MultichannelToRGB
@@ -41,7 +42,37 @@ if TYPE_CHECKING:  # pragma: no cover
     from matplotlib.colors import Colormap
 
     from tiatoolbox.annotation.storage import Annotation
+    from tiatoolbox.type_hints import IntPair, Resolution, Units
     from tiatoolbox.wsicore import WSIMeta
+
+
+class _AffineComparisonReader(WSIReader):
+    """Read affine comparison tiles on the fixed slide's grid."""
+
+    def __init__(
+        self: _AffineComparisonReader,
+        moving_path: str | Path,
+        fixed_info: WSIMeta,
+        transform: np.ndarray,
+    ) -> None:
+        """Set the tile grid and initialise the moving slide transformer."""
+        super().__init__(moving_path)
+        self.info = copy.copy(fixed_info)
+        self.info.file_path = self.input_path
+        self.transformer = AffineWSITransformer(WSIReader.open(moving_path), transform)
+
+    def read_rect(
+        self: _AffineComparisonReader,
+        location: IntPair,
+        size: IntPair,
+        resolution: Resolution = 0,
+        units: Units = "level",
+        **_kwargs: object,
+    ) -> np.ndarray:
+        """Read the requested tile using the notebook's affine helper."""
+        return self.transformer.read_rect(
+            location, size, resolution=resolution, units=units
+        )
 
 
 class TileServer(Flask):
@@ -1305,6 +1336,12 @@ class TileServer(Flask):
             return Response("Invalid overlay path.", status=400)
         layer_name = request.form.get("layer_name")
 
+        moving_layer = request.form.get("moving_layer")
+        if moving_layer is not None and overlay_path.suffix.lower() in {".mha", ".npy"}:
+            return self._add_registration_layer(
+                session_id, overlay_path, moving_layer, layer_name
+            )
+
         # Get other session id
         session_ids = list(self.layers.keys())
         session_ids.remove(session_id)
@@ -1331,6 +1368,50 @@ class TileServer(Flask):
             overlay_path,
             layer_name=layer_name,
         )
+
+    def _add_registration_layer(
+        self: TileServer,
+        session_id: str,
+        transform_path: Path,
+        moving_layer: str,
+        layer_name: str | None,
+    ) -> str | Response:
+        """Serve a moving slide warped to the primary slide's coordinates."""
+        layers = self.layers.get(session_id, {})
+        fixed = layers.get("slide")
+        moving = layers.get(moving_layer)
+        if not isinstance(fixed, WSIReader) or not isinstance(moving, WSIReader):
+            return Response("Load the fixed and moving images first.", status=400)
+
+        if (
+            not layer_name
+            or "/" in layer_name
+            or layer_name in {"slide", "overlay"}
+            or layer_name in layers
+        ):
+            return Response("Choose a new comparison layer name.", status=400)
+
+        fixed_path = fixed.info.file_path
+        moving_path = moving.info.file_path
+        if fixed_path is None or moving_path is None:
+            return Response("Both images must have file paths.", status=400)
+
+        warped: WSIReader
+        if transform_path.suffix.lower() == ".npy":
+            transform = np.load(transform_path, allow_pickle=False)
+            warped = _AffineComparisonReader(moving_path, fixed.info, transform)
+        else:
+            warped = TransformedWSIReader(
+                moving_path, target_img=fixed_path, transform=transform_path
+            )
+
+        if warped.info.slide_dimensions != fixed.info.slide_dimensions:
+            return Response("The warped image has different dimensions.", status=400)
+
+        pyramid = ZoomifyGenerator(warped)
+        layers[layer_name] = warped
+        self.pyramids[session_id][layer_name] = pyramid
+        return json.dumps(layer_name)
 
     def _handle_registration_overlay(
         self,

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import urllib
+from io import BytesIO
 from pathlib import Path, PureWindowsPath
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, NoReturn
@@ -13,6 +14,7 @@ import joblib
 import numpy as np
 import pytest
 from matplotlib import colormaps
+from PIL import Image
 from shapely.geometry import LineString, Polygon
 from shapely.geometry.point import Point
 
@@ -24,6 +26,7 @@ from tiatoolbox.utils import imread, imwrite
 from tiatoolbox.utils.misc import store_from_dat
 from tiatoolbox.visualization import TileServer
 from tiatoolbox.wsicore import WSIReader
+from tiatoolbox.wsicore.wsireader import TransformedWSIReader
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -2310,6 +2313,8 @@ def test_registration_dual_window(
         )
         assert response.status_code == 200
 
+        fixed = client.get("/tileserver/slide")
+
         # Open new window with other slide...
         setup_app(client2)
         response = client2.put(
@@ -2323,6 +2328,118 @@ def test_registration_dual_window(
             data={"overlay_path": safe_str(remote_sample("reg_disp_mha_example"))},
         )
         assert response.status_code == 200
+
+        assert fixed.status_code == 200
+        session = client2.get_cookie("session_id")
+        assert session is not None
+
+        warped = empty_app.layers[session.value]["slide"]
+        assert warped.info.slide_dimensions == tuple(
+            fixed.get_json()["slide_dimensions"]
+        )
+        tile = client2.get(
+            f"/tileserver/layer/slide/{session.value}/zoomify/TileGroup0/0-0-0@1x.jpg",
+        )
+        assert tile.status_code == 200
+        assert tile.content_type.startswith("image/")
+
+
+def test_registration_named_comparison_layer(
+    empty_app: TileServer, remote_sample: Callable
+) -> None:
+    """Serve fixed and warped tiles in the same session."""
+    slide_path = safe_str(remote_sample("svs-1-small"))
+    transform_path = safe_str(remote_sample("reg_disp_mha_example"))
+
+    with empty_app.test_client() as client:
+        session_id = setup_app(client)
+        response = client.put("/tileserver/slide", data={"slide_path": slide_path})
+        assert response.status_code == 200
+
+        response = client.put(
+            "/tileserver/overlay",
+            data={"overlay_path": slide_path, "layer_name": "moving"},
+        )
+        assert response.status_code == 200
+
+        fixed_reader = empty_app.layers[session_id]["slide"]
+        fixed_pyramid = empty_app.pyramids[session_id]["slide"]
+
+        response = client.put(
+            "/tileserver/overlay",
+            data={
+                "overlay_path": transform_path,
+                "moving_layer": "moving",
+                "layer_name": "comparison",
+            },
+        )
+        assert response.status_code == 200
+        assert json.loads(response.data) == "comparison"
+
+        assert empty_app.layers[session_id]["slide"] is fixed_reader
+        assert empty_app.pyramids[session_id]["slide"] is fixed_pyramid
+        warped = empty_app.layers[session_id]["comparison"]
+        assert isinstance(warped, TransformedWSIReader)
+        assert warped.info.slide_dimensions == fixed_reader.info.slide_dimensions
+
+        for layer_name in ("slide", "comparison"):
+            tile = client.get(
+                f"/tileserver/layer/{layer_name}/{session_id}/zoomify/"
+                "TileGroup0/0-0-0@1x.jpg",
+            )
+            assert tile.status_code == 200
+            assert tile.content_type.startswith("image/")
+
+
+def test_registration_affine_comparison_uses_fixed_grid(
+    empty_app: TileServer, tmp_path: Path
+) -> None:
+    """Serve a translated moving landmark on the fixed slide's tile grid."""
+    fixed_path = tmp_path / "fixed.png"
+    moving_path = tmp_path / "moving.png"
+    transform_path = tmp_path / "shift.npy"
+
+    imwrite(fixed_path, np.zeros((256, 256, 3), dtype=np.uint8))
+    moving = np.zeros((320, 320, 3), dtype=np.uint8)
+    moving[64:96, 96:128] = 255
+    imwrite(moving_path, moving)
+
+    transform = np.eye(3)
+    transform[0, 2] = -32
+    np.save(transform_path, transform)
+
+    with empty_app.test_client() as client:
+        session_id = setup_app(client)
+        response = client.put(
+            "/tileserver/slide", data={"slide_path": safe_str(fixed_path)}
+        )
+        assert response.status_code == 200
+
+        response = client.put(
+            "/tileserver/overlay",
+            data={"overlay_path": safe_str(moving_path), "layer_name": "moving"},
+        )
+        assert response.status_code == 200
+
+        response = client.put(
+            "/tileserver/overlay",
+            data={
+                "overlay_path": safe_str(transform_path),
+                "moving_layer": "moving",
+                "layer_name": "comparison",
+            },
+        )
+        assert response.status_code == 200
+        comparison = empty_app.layers[session_id]["comparison"]
+        assert comparison.info.slide_dimensions == (256, 256)
+
+        tile = client.get(
+            f"/tileserver/layer/comparison/{session_id}/zoomify/TileGroup0/0-0-0@1x.jpg"
+        )
+        assert tile.status_code == 200
+        pixels = Image.open(BytesIO(tile.data)).convert("L")
+        assert pixels.getpixel((80, 80)) > 240  # Translated landmark centre.
+        assert pixels.getpixel((112, 80)) < 15  # Original landmark centre.
 
 
 def test_registration_single_window_same_slide(

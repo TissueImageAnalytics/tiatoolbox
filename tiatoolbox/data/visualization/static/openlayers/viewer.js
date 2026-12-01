@@ -16210,15 +16210,15 @@ async function eg() {
 async function tg() {
 	if (!(await fetch("/tileserver/slide", { method: "DELETE" })).ok) throw Error("Failed to remove the current slide.");
 }
-async function ng(e, t) {
-	let n = new FormData();
-	n.append("overlay_path", e), n.append("layer_name", t);
-	let r = await fetch("/tileserver/overlay", {
+async function ng(e, t, n = null) {
+	let r = new FormData();
+	r.append("overlay_path", e), r.append("layer_name", t), n !== null && r.append("moving_layer", n);
+	let i = await fetch("/tileserver/overlay", {
 		method: "PUT",
-		body: n
+		body: r
 	});
-	if (!r.ok) throw Error(`Failed to load overlay: ${e}`);
-	return r.json();
+	if (!i.ok) throw Error(`Failed to load overlay: ${e}`);
+	return i.json();
 }
 async function rg(e) {
 	if (!(await fetch(`/tileserver/overlay/${encodeURIComponent(e)}`, { method: "DELETE" })).ok) throw Error(`Failed to remove overlay: ${e}`);
@@ -19313,7 +19313,7 @@ function Bb() {
 	};
 }
 function Vb() {
-	let e = $.getView(), t = e.getCenter(), n = $.getLayers().getArray(), r = Object.entries(Ay).map(([e, t]) => ({
+	let e = $.getView(), t = e.getCenter(), n = $.getLayers().getArray(), r = Object.entries(Ay).filter(([e]) => !/\.(mha|npy)$/i.test(jy.get(e) ?? "")).map(([e, t]) => ({
 		name: e,
 		path: jy.get(e) ?? null,
 		visible: t.getVisible(),
@@ -19572,51 +19572,64 @@ async function hx(e) {
 	}
 }
 Cy.render();
-async function gx(e) {
+async function gx(e, t = null) {
 	if (Ty === null || Oy === null) throw Error("Dynamic overlay loading requires a loaded slide.");
-	let t = e.split(".").pop().toLowerCase();
-	if (t === "npy" || t === "mha") throw Error("Registration overlays are not supported yet.");
-	let n = [
+	let n = e.split(".").pop().toLowerCase(), r = n === "npy" || n === "mha", i = Wg(e), a = new URLSearchParams(window.location.search).get("compare");
+	if (r && (t === null || i !== a)) throw Error("Registration comparison requires a moving layer and a matching compare name.");
+	let o = [
 		"db",
 		"dat",
 		"geojson"
-	].includes(t), r = Wg(e), i = My.has(r);
-	if (r === "slide") throw Error("The overlay name \"slide\" is reserved.");
-	let a = await ng(e, r);
-	if (i && (hy(), vy(r)), n) {
-		My.add(r);
-		let e = [...new Set(a)];
-		Fy.set(r, e);
+	].includes(n), s = My.has(i);
+	if (i === "slide") throw Error("The overlay name \"slide\" is reserved.");
+	let c = await ng(e, i, r ? t : null);
+	if (s && (hy(), vy(i)), o) {
+		My.add(i);
+		let e = [...new Set(c)];
+		Fy.set(i, e);
 		let t = /* @__PURE__ */ new Map(), n = {
 			...Cb,
-			...wb[r] ?? {}
-		}, i = e.some((e) => Object.hasOwn(n, String(e)));
-		await P_(t, e, (e) => cg(e, qy()), n), i && (Vy = "custom");
+			...wb[i] ?? {}
+		}, r = e.some((e) => Object.hasOwn(n, String(e)));
+		await P_(t, e, (e) => cg(e, qy()), n), r && (Vy = "custom");
 		for (let [e, n] of t) Ny.has(e) || Ny.set(e, n);
-		sb(r, e, t), await sg(Ly.get(r), r), Vy === "custom" ? Ry === "type" && await og(Py.get(r), r) : await ib(Vy, { refresh: !1 });
-	} else i && (My.delete(r), Fy.delete(r), cb(r));
-	n || i ? (await rb({ refresh: !1 }), n && await db(r, { refresh: !1 }), lb(r)) : Dy += 1, jy.set(r, e);
-	let o = new gp({
-		url: `/tileserver/layer/${encodeURIComponent(r)}/${Ty}/zoomify/{TileGroup}/{z}-{x}-{y}@1x.jpg?v=${Dy}`,
+		sb(i, e, t), await sg(Ly.get(i), i), Vy === "custom" ? Ry === "type" && await og(Py.get(i), i) : await ib(Vy, { refresh: !1 });
+	} else s && (My.delete(i), Fy.delete(i), cb(i));
+	o || s ? (await rb({ refresh: !1 }), o && await db(i, { refresh: !1 }), lb(i)) : Dy += 1, jy.set(i, e);
+	let l = new gp({
+		url: `/tileserver/layer/${encodeURIComponent(i)}/${Ty}/zoomify/{TileGroup}/{z}-{x}-{y}@1x.jpg?v=${Dy}`,
 		size: Oy.slide_dimensions,
 		crossOrigin: "anonymous",
 		zDirection: -1
 	});
-	if (Ay[r] !== void 0) Ay[r].setSource(o), Ay[r].setVisible(!0);
+	if (Ay[i] !== void 0) Ay[i].setSource(l), Ay[i].setVisible(!0);
 	else {
 		let e = [kb, ...Object.values(Ay)], t = Math.max(...e.map((e) => e.getZIndex() ?? 0)), n = new Cs({
-			title: r,
-			source: o,
+			title: i,
+			source: l,
 			opacity: .75
 		});
-		n.setZIndex(t + 1), Ay[r] = n, $.addLayer(n), Ob.push(n);
+		n.setZIndex(t + 1), Ay[i] = n, $.addLayer(n), Ob.push(n);
 	}
-	return Cy.render(), Tb.updateActionState(), a;
+	if (!o && i === a) {
+		let e = document.getElementById("comparison-map"), t = Ay[i];
+		e.hidden = !1, W_.classList.add("dual-view-active"), t.setVisible(!1), $.updateSize();
+		let n = new Nf({
+			target: e,
+			layers: [new Cs({ source: l })],
+			view: $.getView(),
+			controls: []
+		});
+		t.once("change:source", () => {
+			n.dispose(), e.hidden = !0, W_.classList.remove("dual-view-active"), $.updateSize();
+		});
+	}
+	return Cy.render(), Tb.updateActionState(), c;
 }
-async function _x(e) {
+async function _x(e, t = null) {
 	Wb.begin();
 	try {
-		return await gx(e);
+		return await gx(e, t);
 	} finally {
 		Wb.end();
 	}

@@ -367,6 +367,20 @@ describe("loadOverlay", () => {
         ).toBe("Tumour");
     });
 
+    it("sends the moving layer for a registration overlay", async () => {
+        const fetchMock = vi.fn().mockResolvedValue(
+            mockResponse({ json: "comparison" }),
+        );
+        vi.stubGlobal("fetch", fetchMock);
+
+        await expect(
+            loadOverlay("overlays/sample_transf.mha", "comparison", "moving"),
+        ).resolves.toBe("comparison");
+
+        const [, options] = fetchMock.mock.calls[0];
+        expect(options.body.get("moving_layer")).toBe("moving");
+    });
+
     it("throws when an overlay cannot be loaded", async () => {
         // Test error handling when an overlay cannot be loaded.
         vi.stubGlobal(

@@ -92,10 +92,14 @@ async function removeSlide() {
     }
 }
 
-async function loadOverlay(overlayPath, layerName) {
+async function loadOverlay(overlayPath, layerName, movingLayer = null) {
     const formData = new FormData();
     formData.append("overlay_path", overlayPath);
     formData.append("layer_name", layerName);
+
+    if (movingLayer !== null) {
+        formData.append("moving_layer", movingLayer);
+    }
 
     const response = await fetch("/tileserver/overlay", {
         method: "PUT",
