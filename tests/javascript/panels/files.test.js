@@ -240,6 +240,40 @@ afterEach(() => {
 });
 
 describe("initialisation", () => {
+    it("moves the Load Snapshot button into the Files panel", () => {
+        // Move the existing Load Snapshot button without recreating it.
+        const snapshotContainer =
+            document.createElement("div");
+        snapshotContainer.hidden = true;
+
+        const snapshotLoadButton =
+            document.createElement("button");
+        snapshotLoadButton.id =
+            "settings-snapshot-load";
+
+        snapshotContainer.append(snapshotLoadButton);
+        document.body.append(snapshotContainer);
+
+        createHarness();
+
+        const snapshotSection =
+            document.querySelector(
+                ".viewer-file-snapshot-section",
+            );
+
+        expect(snapshotSection).not.toBeNull();
+
+        expect(
+            snapshotSection.querySelector(
+                ".viewer-file-snapshot-actions button",
+            ),
+        ).toBe(snapshotLoadButton);
+
+        expect(
+            snapshotContainer.contains(snapshotLoadButton),
+        ).toBe(false);
+    });
+
     it("creates the file selectors and action buttons", () => {
         // Test creating the slide and overlay selectors and their action buttons.
         const {
