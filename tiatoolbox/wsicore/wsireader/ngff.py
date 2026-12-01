@@ -4,20 +4,18 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Unpack
 
+import numpy as np
 import zarr
 from zarr.storage import FsspecStore
 
 from tiatoolbox import logger, utils
 from tiatoolbox.wsicore.metadata import ngff
 from tiatoolbox.wsicore.wsimeta import WSIMeta
-from tiatoolbox.wsicore.wsireader import ArrayView
 
 from .base import WSIReader
 
 if TYPE_CHECKING:  # pragma: no cover
     from pathlib import Path
-
-    import numpy as np
 
     from tiatoolbox.type_hints import IntBounds, IntPair, Resolution, Units
 
@@ -585,3 +583,57 @@ class NGFFWSIReader(WSIReader):
             im_region = self.post_proc(im_region)
 
         return im_region
+
+
+class ArrayView:
+    """An object for viewing a zarr array with a different index ordering.
+
+    Used to allow YXS index order reads for arrays with axes in other
+    orders such as SYX. Currently supported axes are:
+    - YXS
+    - SYX
+
+    """
+
+    def __init__(self: ArrayView, array: zarr.Array, axes: str) -> None:
+        """Initialize the view object.
+
+        Args:
+            array (zarr.Array):
+                Zarr Array to read from.
+            axes (str):
+                Axes ordering string. Allowed values are YXS and SYX.
+
+        """
+        self.array = array
+        self.axes = axes
+        self._shape = dict(zip(self.axes, self.array.shape, strict=False))
+
+    @property
+    def shape(self: ArrayView) -> tuple:
+        """Return array shape."""
+        try:
+            return tuple(self._shape[c] for c in "YXC")
+        except KeyError:
+            return tuple(self._shape[c] for c in "YXS")
+
+    def __getitem__(
+        self: ArrayView,
+        index: int | slice | tuple[int | slice, ...],
+    ) -> np.ndarray:
+        """Get an item from the dataset."""
+        # Normalize to a tuple of length = len(self.axes)
+        index_tuple: tuple[int | slice, ...] = (
+            (index,) if not isinstance(index, tuple) else index
+        )
+        while len(index_tuple) < len(self.axes):
+            index_tuple = (*index_tuple, slice(None))
+
+        if self.axes in ("YXS", "YXC"):
+            return self.array[index_tuple]
+        if self.axes in ("SYX", "CYX"):
+            # Pad then take three indices so unpacking is always length-safe
+            y, x, s = (*index_tuple, slice(None), slice(None), slice(None))[:3]
+            return np.rollaxis(self.array[(s, y, x)], 0, 3)
+        msg = f"Unsupported axes `{self.axes}`."
+        raise IndexError(msg)

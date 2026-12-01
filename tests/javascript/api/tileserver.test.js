@@ -11,6 +11,7 @@ import {
     clearOverlays,
     createSession,
     getConfiguredFiles,
+    getSnapshotOverlayTypes,
     loadOverlay,
     loadSlide,
     removeOverlay,
@@ -174,6 +175,18 @@ describe("loadSlide", () => {
         );
 
         expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe("getSnapshotOverlayTypes", () => {
+    it.each([
+        [404, "Snapshot overlay is unavailable"],
+        [500, "Could not inspect snapshot overlay"],
+    ])("reports HTTP %i with the overlay path", async (status, message) => {
+        const path = "overlays/cells.db";
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status })));
+
+        await expect(getSnapshotOverlayTypes(path)).rejects.toThrow(`${message}: ${path}`);
     });
 });
 
