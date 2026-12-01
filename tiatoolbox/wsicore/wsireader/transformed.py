@@ -12,9 +12,9 @@ import SimpleITK as sitk  # noqa: N813
 from numpy.linalg import inv
 
 from tiatoolbox import utils
-from tiatoolbox.wsicore.wsireader import VirtualWSIReader
 
 from .base import WSIReader
+from .virtual import VirtualWSIReader
 
 if TYPE_CHECKING:  # pragma: no cover
     from numbers import Number
