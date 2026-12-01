@@ -1,3 +1,5 @@
+import { getFileStem } from "../utils/paths.js";
+
 // Capture the visible scale bar state before moving the map target.
 function getScaleBarSnapshot(map, scaleBarElement) {
     if (
@@ -254,28 +256,204 @@ function downloadSnapshot(blob, filename) {
     URL.revokeObjectURL(url);
 }
 
-// Download snapshot metadata as formatted JSON.
-function downloadSnapshotMetadata(
-    metadata,
-    filename,
-) {
-    const json = `${JSON.stringify(
+function serializeSnapshotMetadata(metadata) {
+    return `${JSON.stringify(
         metadata,
         null,
         4,
     )}\n`;
+}
 
-    const blob = new Blob(
-        [json],
-        {
-            type: "application/json",
-        },
-    );
+const snapshotPngKeyword = "TIAToolbox.Snapshot.v1";
 
-    downloadSnapshot(
-        blob,
-        filename,
-    );
+function pngCrc32(bytes) {
+    let crc = 0xffffffff;
+
+    for (const byte of bytes) {
+        crc ^= byte;
+
+        for (let bit = 0; bit < 8; bit += 1) {
+            const polynomial = (crc & 1) ? 0xedb88320 : 0;
+            crc = (crc >>> 1) ^ polynomial;
+        }
+    }
+
+    return (crc ^ 0xffffffff) >>> 0;
+}
+
+function createSnapshotMetadataChunk(metadata) {
+    const encoder = new TextEncoder();
+    const keyword = encoder.encode(snapshotPngKeyword);
+    const json = encoder.encode(serializeSnapshotMetadata(metadata));
+    const dataLength = keyword.length + 5 + json.length;
+
+    // A PNG chunk has a 4-byte length, 4-byte type, data, and 4-byte CRC.
+    const chunk = new Uint8Array(12 + dataLength);
+    const view = new DataView(chunk.buffer);
+    view.setUint32(0, dataLength);
+    chunk.set(encoder.encode("iTXt"), 4);
+    chunk.set(keyword, 8);
+
+    // Five zero bytes terminate the keyword and specify uncompressed text
+    // with an empty language tag and translated keyword.
+    chunk.set(json, 8 + keyword.length + 5);
+
+    const crcOffset = 8 + dataLength;
+    view.setUint32(crcOffset, pngCrc32(chunk.subarray(4, crcOffset)));
+    return chunk;
+}
+
+// Read viewer-state JSON from the data portion of a PNG iTXt chunk.
+function readSnapshotTextChunk(data) {
+    const keywordEnd = data.indexOf(0);
+    if (keywordEnd < 1 || keywordEnd > 79) {
+        throw new Error("Invalid PNG text keyword.");
+    }
+
+    const keyword = String.fromCharCode(...data.subarray(0, keywordEnd));
+    if (!keyword.startsWith("TIAToolbox.Snapshot.")) {
+        return null;
+    }
+    if (keyword !== snapshotPngKeyword) {
+        throw new Error("Unsupported TIAToolbox snapshot version.");
+    }
+
+    const compressionFlag = data[keywordEnd + 1];
+    if (compressionFlag === 1) {
+        throw new Error("Compressed snapshot metadata is unsupported.");
+    }
+    if (compressionFlag !== 0) {
+        throw new Error("Invalid snapshot compression flag.");
+    }
+
+    // Skip the compression method, language tag, and translated keyword.
+    const languageEnd = data.indexOf(0, keywordEnd + 3);
+    const translationEnd = data.indexOf(0, languageEnd + 1);
+    if (languageEnd === -1 || translationEnd === -1) {
+        throw new Error("Incomplete PNG snapshot metadata.");
+    }
+
+    try {
+        return new TextDecoder("utf-8", { fatal: true }).decode(
+            data.subarray(translationEnd + 1),
+        );
+    } catch {
+        throw new Error("Snapshot metadata contains invalid UTF-8.");
+    }
+}
+
+// Extract viewer-state JSON from a complete PNG before restoring the viewer.
+function readSnapshotPng(bytes) {
+    const signature = [137, 80, 78, 71, 13, 10, 26, 10];
+    if (!signature.every((byte, index) => bytes[index] === byte)) {
+        throw new Error("Invalid PNG signature.");
+    }
+
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let offset = signature.length;
+    let json = null;
+    let hasImageData = false;
+
+    while (offset + 12 <= bytes.length) {
+        const length = view.getUint32(offset);
+        const type = String.fromCharCode(...bytes.subarray(offset + 4, offset + 8));
+        const dataStart = offset + 8;
+        const dataEnd = dataStart + length;
+        const nextOffset = dataEnd + 4;
+
+        if (nextOffset > bytes.length) {
+            throw new Error("Truncated PNG chunk.");
+        }
+        if (offset === signature.length && (type !== "IHDR" || length !== 13)) {
+            throw new Error("Invalid PNG image header.");
+        }
+
+        if (type === "iTXt") {
+            const checksum = pngCrc32(bytes.subarray(offset + 4, dataEnd));
+            if (checksum !== view.getUint32(dataEnd)) {
+                throw new Error("Invalid PNG text checksum.");
+            }
+
+            const text = readSnapshotTextChunk(bytes.subarray(dataStart, dataEnd));
+            if (text !== null) {
+                if (json !== null) {
+                    throw new Error("PNG contains multiple snapshot entries.");
+                }
+                json = text;
+            }
+        }
+
+        if (type === "IDAT") {
+            hasImageData = true;
+        }
+        if (type === "IEND") {
+            if (length !== 0 || nextOffset !== bytes.length || !hasImageData) {
+                throw new Error("Invalid PNG image structure.");
+            }
+            if (json === null) {
+                throw new Error("PNG contains no TIAToolbox snapshot metadata.");
+            }
+            return json;
+        }
+
+        offset = nextOffset;
+    }
+
+    throw new Error("PNG is missing its end chunk.");
+}
+
+function bindSnapshotFileInputs(fileInput, dropTarget, loadFile) {
+    fileInput.addEventListener("change", () => {
+        const file = fileInput.files?.[0];
+        fileInput.value = "";
+
+        if (file !== undefined) {
+            loadFile(file);
+        }
+    });
+
+    dropTarget.addEventListener("dragover", (event) => {
+        if (event.dataTransfer?.types.includes("Files")) {
+            event.preventDefault();
+        }
+    });
+
+    dropTarget.addEventListener("drop", (event) => {
+        const transfer = event.dataTransfer;
+
+        if (!transfer?.types.includes("Files")) {
+            return;
+        }
+
+        // Keep the browser on the viewer when a file is dropped.
+        event.preventDefault();
+
+        if (transfer.files.length !== 1) {
+            return;
+        }
+
+        const file = transfer.files[0];
+        if (file.type === "image/png" || file.name.toLowerCase().endsWith(".png")) {
+            loadFile(file);
+        }
+    });
+}
+
+// Read and validate viewer state from a snapshot PNG or legacy JSON file.
+async function readSnapshotFile(file) {
+    const name = file.name.toLowerCase();
+    let json;
+
+    if (name.endsWith(".png") || file.type === "image/png") {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        json = readSnapshotPng(bytes);
+    } else if (name.endsWith(".json") || file.type === "application/json") {
+        json = await file.text();
+    } else {
+        throw new Error("Choose a snapshot PNG or a legacy JSON file.");
+    }
+
+    return parseSnapshotMetadata(json);
 }
 
 const snapshotAnnotationDisplayModes =
@@ -639,6 +817,36 @@ function validateSnapshotAnnotationRestore(
     }
 }
 
+// Check every target overlay before changing the slide or its layers.
+async function restoreSnapshot(metadata, inspectOverlay, applyState) {
+    const { annotations } = metadata;
+    const overlayNames = new Set();
+    const targetTypesByLayer = new Map();
+
+    for (const { name, path } of metadata.overlays) {
+        if (name === "slide" || name !== getFileStem(path) || overlayNames.has(name)) {
+            throw new Error(`Invalid snapshot overlay name: ${name}`);
+        }
+        overlayNames.add(name);
+
+        const types = await inspectOverlay(path, annotations.property);
+        if (types !== null) {
+            targetTypesByLayer.set(name, types);
+        }
+    }
+
+    validateSnapshotAnnotationRestore(
+        annotations,
+        new Set(targetTypesByLayer.keys()),
+        targetTypesByLayer,
+    );
+    if (annotations.property !== null && targetTypesByLayer.size === 0) {
+        throw new Error("Snapshot annotation property requires an annotation layer.");
+    }
+
+    await applyState(metadata);
+}
+
 // Manage snapshot availability and capture.
 function createSnapshotController({
     button,
@@ -712,11 +920,16 @@ function createSnapshotController({
 }
 
 export {
+    bindSnapshotFileInputs,
     captureMapSnapshot,
+    createSnapshotMetadataChunk,
     createSnapshotController,
     downloadSnapshot,
-    downloadSnapshotMetadata,
     getSnapshotOverlayLayer,
     parseSnapshotMetadata,
+    readSnapshotFile,
+    readSnapshotPng,
+    readSnapshotTextChunk,
+    restoreSnapshot,
     validateSnapshotAnnotationRestore,
 };

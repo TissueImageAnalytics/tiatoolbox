@@ -40,6 +40,22 @@
             aria-live="assertive"
         ></div>
 
+        <div hidden>
+            <button
+                id="settings-snapshot-load"
+                type="button"
+            >
+                Load Snapshot
+            </button>
+
+            <input
+                id="settings-snapshot-file"
+                type="file"
+                accept="image/png,.png,application/json,.json"
+                hidden
+            >
+        </div>
+
         <div class="reset-view-control ol-unselectable ol-control">
             <button
                 id="reset-view-button"
@@ -986,10 +1002,10 @@
                     <div class="settings-option">
                         <div class="settings-option-text">
                             <div class="settings-option-label">
-                                Export metadata JSON
+                                Include viewer state in PNG
                             </div>
                             <div class="settings-option-description">
-                                Download snapshot metadata alongside the PNG.
+                                Save viewer settings and file paths in the PNG.
                             </div>
                         </div>
 
@@ -997,37 +1013,11 @@
                             <input
                                 id="settings-snapshot-metadata"
                                 type="checkbox"
-                                aria-label="Export snapshot metadata JSON"
+                                aria-label="Include viewer state in PNG"
                                 checked
                             >
                             <span class="settings-switch-slider"></span>
                         </label>
-                    </div>
-
-                    <div class="settings-option">
-                        <div class="settings-option-text">
-                            <div class="settings-option-label">
-                                Load snapshot metadata
-                            </div>
-                            <div class="settings-option-description">
-                                Restore a viewer state from snapshot metadata JSON.
-                            </div>
-                        </div>
-
-                        <button
-                            id="settings-snapshot-load"
-                            class="settings-action-button"
-                            type="button"
-                        >
-                            Load JSON
-                        </button>
-
-                        <input
-                            id="settings-snapshot-file"
-                            type="file"
-                            accept="application/json,.json"
-                            hidden
-                        >
                     </div>
                 </section>
 
