@@ -1016,6 +1016,22 @@ def test_annotation_store_rejects_unsupported_format(tmp_path: Path) -> None:
         TileServer._open_annotation_store(tmp_path / "notes.txt")
 
 
+def test_snapshot_inspection_accepts_png_overlay(tmp_path: Path) -> None:
+    """A readable PNG overlay has no annotation types."""
+    imwrite(tmp_path / "overlay.png", np.zeros((32, 32, 3), dtype=np.uint8))
+    app = TileServer("Testing TileServer", {}, legacy=False, overlay_directory=tmp_path)
+
+    with app.test_client() as client:
+        response = client.post(
+            "/tileserver/overlay/types",
+            data={"overlay_path": "overlays/overlay.png"},
+        )
+
+    assert response.status_code == 200
+    assert response.is_json
+    assert response.get_json() is None
+
+
 def test_snapshot_inspection_rejects_unreadable_image_overlay(tmp_path: Path) -> None:
     """Reject a damaged image overlay before the viewer switches slides."""
     (tmp_path / "damaged.png").write_bytes(b"unreadable image")
