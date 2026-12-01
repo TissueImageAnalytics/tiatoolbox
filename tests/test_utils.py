@@ -26,7 +26,7 @@ import zarr
 from defusedxml import ElementTree as ET  # noqa: N817
 from PIL import Image
 from requests import HTTPError
-from shapely.geometry import Polygon
+from shapely.geometry import Point, Polygon, shape
 from tifffile import TiffFile
 
 from tests.test_annotation_stores import cell_polygon
@@ -41,6 +41,7 @@ from tiatoolbox.models.architecture.utils import (
 from tiatoolbox.utils import misc
 from tiatoolbox.utils.exceptions import FileNotSupportedError
 from tiatoolbox.utils.misc import (
+    _semantic_segmentations_as_annotations,
     _semantic_segmentations_as_qupath_json,
     _tiles,
     cast_to_min_dtype,
@@ -2443,6 +2444,50 @@ def test_semantic_segmentation_returns_json_dict() -> None:
         assert feature["properties"]["classification"]["color"] is not None
         assert feature["name"] in class_dict.values()
         assert feature["class_value"] in class_dict
+
+
+def test_semantic_segmentation_qupath_json_holes() -> None:
+    """Test that holes are kept as holes in the QuPath JSON."""
+    # Class 1: one region with one hole and one region with two holes
+    preds_np = np.zeros((40, 80), dtype=np.uint8)
+    preds_np[2:32, 2:32] = 1
+    preds_np[10:20, 10:20] = 0
+    preds_np[2:32, 40:75] = 1
+    preds_np[8:14, 46:52] = 0
+    preds_np[18:26, 58:68] = 0
+    preds = da.from_array(preds_np)
+    scale_factor = (2.0, 2.0)
+    class_dict = {1: "Tumor"}
+
+    qupath_json = _semantic_segmentations_as_qupath_json(
+        layer_list=[1],
+        preds=preds,
+        scale_factor=scale_factor,
+        class_dict=class_dict,
+        verbose=False,
+    )
+    geometries = [shape(feature["geometry"]) for feature in qupath_json["features"]]
+
+    # One annotation per region, and none for the holes
+    assert sorted(len(geometry.interiors) for geometry in geometries) == [1, 2]
+    assert all(geometry.is_valid for geometry in geometries)
+
+    # A point inside of each hole, in (x, y) format
+    for hole_centre in [(30, 30), (98, 22), (126, 44)]:
+        assert not any(geometry.contains(Point(hole_centre)) for geometry in geometries)
+
+    # The geometries are the same as the ones in the AnnotationStore
+    store = _semantic_segmentations_as_annotations(
+        layer_list=[1],
+        preds=preds,
+        scale_factor=scale_factor,
+        class_dict=class_dict,
+        verbose=False,
+    )
+    store_areas = [annotation.geometry.area for annotation in store.values()]
+    assert sorted(geometry.area for geometry in geometries) == pytest.approx(
+        sorted(store_areas)
+    )
 
 
 def test_dict_to_store_patch_predictions_returns_qupath_json() -> None:

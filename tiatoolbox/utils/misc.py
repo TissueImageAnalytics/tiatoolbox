@@ -1542,23 +1542,34 @@ def _semantic_segmentations_as_qupath_json(
         # binary mask for this class
         layer = da.where(preds == type_class, 1, 0).astype("uint8").compute()
 
-        contours, _ = cv2.findContours(layer, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+        contours, hierarchy = cv2.findContours(
+            layer, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE
+        )
 
         contours = cast("list[np.ndarray]", contours)
 
         # Convert contours to polygons
-        for cnt in contours:
-            if cnt.shape[0] < 3:  # noqa: PLR2004
+        for i, cnt in enumerate(contours):
+            # holes are added to the polygon of their outer contour
+            is_hole = hierarchy[0][i][3] != -1
+            if is_hole or cnt.shape[0] < 3:  # noqa: PLR2004
                 continue
 
-            # scale coordinates
-            cnt_scaled: np.ndarray = cnt.squeeze(1).astype(float)
+            rings = [cnt]
+            hole_idx = hierarchy[0][i][2]  # first hole
+            while hole_idx != -1:
+                if contours[hole_idx].shape[0] >= 3:  # noqa: PLR2004
+                    rings.append(contours[hole_idx])
+                hole_idx = hierarchy[0][hole_idx][0]  # next hole
 
             geom = make_valid_poly(
                 feature2geometry(
                     {
                         "type": "Polygon",
-                        "coordinates": scale_factor * np.array([cnt_scaled]),
+                        # scale coordinates
+                        "coordinates": [
+                            np.array(scale_factor) * ring.squeeze(1) for ring in rings
+                        ],
                     }
                 ),
                 (0, 0),
