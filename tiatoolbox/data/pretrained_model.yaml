@@ -1331,7 +1331,7 @@ segformerb5_distilled_PUMA_1:
     catalog:
         description: >
             Segments an H&E image into Tumour, Stroma, Necrosis, Blood Vessels, Epidermis in Melanoma.
-        tissue_type: 
+        tissue_type:
             - skin
     architecture:
         class: segformer.Segformer
@@ -1366,7 +1366,7 @@ segformerb5_distilled_PUMA_2:
     catalog:
         description: >
             Segments an H&E image into Tumour, Stroma, Necrosis, Blood Vessels, Epidermis in Melanoma.
-        tissue_type: 
+        tissue_type:
             - skin
         engine: semantic_segmentor
     architecture:
@@ -1402,7 +1402,7 @@ segformerb5_distilled_PUMA_5:
     catalog:
         description: >
             Segments an H&E image into Tumour, Stroma, Necrosis, Blood Vessels, Epidermis in Melanoma.
-        tissue_type: 
+        tissue_type:
             - skin
         engine: semantic_segmentor
     architecture:
@@ -1438,7 +1438,7 @@ segformerb5_distilled_IGNITE_1:
     catalog:
         description: >
             Segments an H&E image into Tumour, Stroma, Necrosis, Macrophages, Rest in non-small cell lung cancer and its metastatic sites.
-        tissue_type: 
+        tissue_type:
             - lung
             - liver
             - brain
@@ -1479,7 +1479,7 @@ segformerb5_distilled_BEETLE_1:
     catalog:
         description: >
             Segments an H&E image into Invasive epithelium, Non-invasive epithelium, Necrosis in breast cancer images.
-        tissue_type: 
+        tissue_type:
             - breast
         engine: semantic_segmentor
     architecture:
