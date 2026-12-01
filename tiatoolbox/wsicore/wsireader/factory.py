@@ -20,9 +20,9 @@ if TYPE_CHECKING:  # pragma: no cover
 
     from tiatoolbox.type_hints import WSIPostProc
 
+    from . import VirtualWSIReader
     from .annotation_store import AnnotationStoreReader
     from .base import (
-        VirtualWSIReader,
         WSIReader,
     )
     from .dicom import DICOMWSIReader
@@ -41,7 +41,8 @@ def open_wsi(
     **kwargs: Unpack[WSIReaderExtraParams],
 ) -> WSIReader:
     """Open a WSIReader with an appropriate object."""
-    from .base import VirtualWSIReader, WSIReader  # noqa: PLC0415
+    from .base import WSIReader  # noqa: PLC0415
+    from .virtual import VirtualWSIReader  # noqa: PLC0415
 
     _validate_input(input_img)
 

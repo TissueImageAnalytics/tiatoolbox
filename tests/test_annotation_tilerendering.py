@@ -24,7 +24,7 @@ from tiatoolbox.annotation import Annotation, AnnotationStore, SQLiteStore
 from tiatoolbox.tools.pyramid import AnnotationTileGenerator
 from tiatoolbox.utils.env_detection import running_on_travis
 from tiatoolbox.utils.visualization import AnnotationRenderer, _find_minimum_mpp_sf
-from tiatoolbox.wsicore import wsireader
+from tiatoolbox.wsicore.wsireader import virtual
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -92,7 +92,7 @@ def fill_store(
 def test_tile_generator_len(fill_store: Callable, track_tmp_path: Path) -> None:
     """Test __len__ for AnnotationTileGenerator."""
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array, mpp=(1, 1))
+    wsi = virtual.VirtualWSIReader(array, mpp=(1, 1))
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
     tg = AnnotationTileGenerator(wsi.info, store, tile_size=256)
     assert len(tg) == (4 * 4) + (2 * 2) + 1
@@ -101,7 +101,7 @@ def test_tile_generator_len(fill_store: Callable, track_tmp_path: Path) -> None:
 def test_tile_generator_iter(fill_store: Callable, track_tmp_path: Path) -> None:
     """Test __iter__ for AnnotationTileGenerator."""
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array, mpp=(1, 1))
+    wsi = virtual.VirtualWSIReader(array, mpp=(1, 1))
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
     tg = AnnotationTileGenerator(wsi.info, store, tile_size=256)
     for tile in tg:
@@ -113,7 +113,7 @@ def test_tile_generator_iter(fill_store: Callable, track_tmp_path: Path) -> None
 def test_show_generator_iter(fill_store: Callable, track_tmp_path: Path) -> None:
     """Show tiles with example annotations (if not travis)."""
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array, mpp=(1, 1))
+    wsi = virtual.VirtualWSIReader(array, mpp=(1, 1))
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
     renderer = AnnotationRenderer("prob")
     tg = AnnotationTileGenerator(wsi.info, store, renderer, tile_size=256)
@@ -129,7 +129,7 @@ def test_show_generator_iter(fill_store: Callable, track_tmp_path: Path) -> None
 def test_correct_number_rendered(fill_store: Callable, track_tmp_path: Path) -> None:
     """Test that the expected number of annotations are rendered."""
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array, mpp=(1, 1))
+    wsi = virtual.VirtualWSIReader(array, mpp=(1, 1))
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
     renderer = AnnotationRenderer(edge_thickness=0)
     tg = AnnotationTileGenerator(wsi.info, store, renderer)
@@ -142,7 +142,7 @@ def test_correct_number_rendered(fill_store: Callable, track_tmp_path: Path) -> 
 def test_correct_color_rendered(fill_store: Callable, track_tmp_path: Path) -> None:
     """Test color mapping."""
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array, mpp=(1, 1))
+    wsi = virtual.VirtualWSIReader(array, mpp=(1, 1))
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
     renderer = AnnotationRenderer(
         "type",
@@ -163,7 +163,7 @@ def test_correct_color_rendered(fill_store: Callable, track_tmp_path: Path) -> N
 def test_filter_by_expression(fill_store: Callable, track_tmp_path: Path) -> None:
     """Test filtering using a where expression."""
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array, mpp=(1, 1))
+    wsi = virtual.VirtualWSIReader(array, mpp=(1, 1))
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
     renderer = AnnotationRenderer(
         where='props["type"] == "cell"',
@@ -178,7 +178,7 @@ def test_filter_by_expression(fill_store: Callable, track_tmp_path: Path) -> Non
 def test_zoomed_out_rendering(fill_store: Callable, track_tmp_path: Path) -> None:
     """Test that the expected number of annotations are rendered."""
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array, mpp=(1, 1))
+    wsi = virtual.VirtualWSIReader(array, mpp=(1, 1))
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
     small_annotation = Annotation(
         Polygon([(9, 9), (9, 10), (10, 10), (10, 9)]),
@@ -200,7 +200,7 @@ def test_zoomed_out_rendering(fill_store: Callable, track_tmp_path: Path) -> Non
 def test_decimation(fill_store: Callable, track_tmp_path: Path) -> None:
     """Test decimation."""
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array, mpp=(1, 1))
+    wsi = virtual.VirtualWSIReader(array, mpp=(1, 1))
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
     renderer = AnnotationRenderer(max_scale=1, zoomed_out_strat="decimate")
     tg = AnnotationTileGenerator(wsi.info, store, renderer, tile_size=256)
@@ -215,7 +215,7 @@ def test_decimation(fill_store: Callable, track_tmp_path: Path) -> None:
 def test_get_tile_negative_level(fill_store: Callable, track_tmp_path: Path) -> None:
     """Test for IndexError on negative levels."""
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array)
+    wsi = virtual.VirtualWSIReader(array)
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
     renderer = AnnotationRenderer(max_scale=1, edge_thickness=0)
     tg = AnnotationTileGenerator(wsi.info, store, renderer, tile_size=256)
@@ -226,7 +226,7 @@ def test_get_tile_negative_level(fill_store: Callable, track_tmp_path: Path) -> 
 def test_get_tile_large_level(fill_store: Callable, track_tmp_path: Path) -> None:
     """Test for IndexError on too large a level."""
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array)
+    wsi = virtual.VirtualWSIReader(array)
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
     renderer = AnnotationRenderer(max_scale=1, edge_thickness=0)
     tg = AnnotationTileGenerator(wsi.info, store, renderer, tile_size=256)
@@ -237,7 +237,7 @@ def test_get_tile_large_level(fill_store: Callable, track_tmp_path: Path) -> Non
 def test_get_tile_large_xy(fill_store: Callable, track_tmp_path: Path) -> None:
     """Test for IndexError on too large an xy index."""
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array)
+    wsi = virtual.VirtualWSIReader(array)
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
     renderer = AnnotationRenderer(max_scale=1)
     tg = AnnotationTileGenerator(wsi.info, store, renderer, tile_size=256)
@@ -248,7 +248,7 @@ def test_get_tile_large_xy(fill_store: Callable, track_tmp_path: Path) -> None:
 def test_sub_tile_levels(fill_store: Callable, track_tmp_path: Path) -> None:
     """Test sub-tile level generation."""
     array = data.camera()
-    wsi = wsireader.VirtualWSIReader(array)
+    wsi = virtual.VirtualWSIReader(array)
 
     class MockTileGenerator(AnnotationTileGenerator):
         """Mock generator with specific subtile_level."""
@@ -317,7 +317,7 @@ def test_interp_pad_warning(
 ) -> None:
     """Test warning when providing unused options."""
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array)
+    wsi = virtual.VirtualWSIReader(array)
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
     tg = AnnotationTileGenerator(wsi.info, store, tile_size=256)
     tg.get_tile(0, 0, 0, pad_mode="constant")
@@ -327,7 +327,7 @@ def test_interp_pad_warning(
 def test_user_provided_cm(fill_store: Callable, track_tmp_path: Path) -> None:
     """Test correct color mapping for user-provided cm name."""
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array, mpp=(1, 1))
+    wsi = virtual.VirtualWSIReader(array, mpp=(1, 1))
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
     renderer = AnnotationRenderer(
         "prob",
@@ -361,7 +361,7 @@ def test_random_mapper() -> None:
 def test_categorical_mapper(fill_store: Callable, track_tmp_path: Path) -> None:
     """Test categorical mapper option to ease cli usage."""
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array, mpp=(1, 1))
+    wsi = virtual.VirtualWSIReader(array, mpp=(1, 1))
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
     renderer = AnnotationRenderer(score_prop="type", mapper="categorical")
     AnnotationTileGenerator(wsi.info, store, renderer, tile_size=256)
@@ -386,7 +386,7 @@ def test_color_prop_warnings(
 
     """
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array, mpp=(1, 1))
+    wsi = virtual.VirtualWSIReader(array, mpp=(1, 1))
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
     renderer = AnnotationRenderer(score_prop="nonexistant_prop")
     tg = AnnotationTileGenerator(wsi.info, store, renderer, tile_size=256)
@@ -402,7 +402,7 @@ def test_color_prop_warnings(
 def test_blur(fill_store: Callable, track_tmp_path: Path) -> None:
     """Test blur."""
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array, mpp=(1, 1))
+    wsi = virtual.VirtualWSIReader(array, mpp=(1, 1))
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
     renderer = AnnotationRenderer(blur_radius=5, edge_thickness=0)
     tg = AnnotationTileGenerator(wsi.info, store, renderer, tile_size=256)
@@ -418,7 +418,7 @@ def test_blur(fill_store: Callable, track_tmp_path: Path) -> None:
 def test_direct_color(fill_store: Callable, track_tmp_path: Path) -> None:
     """Test direct color."""
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array, mpp=(1, 1))
+    wsi = virtual.VirtualWSIReader(array, mpp=(1, 1))
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
     renderer = AnnotationRenderer(score_prop="color", edge_thickness=0)
     tg = AnnotationTileGenerator(wsi.info, store, renderer, tile_size=256)
@@ -434,7 +434,7 @@ def test_direct_color(fill_store: Callable, track_tmp_path: Path) -> None:
 def test_secondary_cmap(fill_store: Callable, track_tmp_path: Path) -> None:
     """Test secondary cmap."""
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array, mpp=(1, 1))
+    wsi = virtual.VirtualWSIReader(array, mpp=(1, 1))
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
     cmap_dict = {"type": "line", "score_prop": "prob", "mapper": colormaps["viridis"]}
     renderer = AnnotationRenderer(
@@ -455,7 +455,7 @@ def test_secondary_cmap(fill_store: Callable, track_tmp_path: Path) -> None:
 def test_unfilled_polys(fill_store: Callable, track_tmp_path: Path) -> None:
     """Test unfilled polygons."""
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array, mpp=(1, 1))
+    wsi = virtual.VirtualWSIReader(array, mpp=(1, 1))
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
     renderer = AnnotationRenderer(thickness=1)
     tg = AnnotationTileGenerator(wsi.info, store, renderer, tile_size=256)
@@ -483,7 +483,7 @@ def test_multipolygon_render(cell_grid: list[Polygon]) -> None:
 def test_function_mapper(fill_store: Callable, track_tmp_path: Path) -> None:
     """Test function mapper."""
     array = np.ones((1024, 1024))
-    wsi = wsireader.VirtualWSIReader(array, mpp=(1, 1))
+    wsi = virtual.VirtualWSIReader(array, mpp=(1, 1))
     _, store = fill_store(SQLiteStore, track_tmp_path / "test.db")
 
     def color_fn(props: dict[str, str]) -> tuple[int, int, int]:
