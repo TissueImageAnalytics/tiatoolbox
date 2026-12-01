@@ -18675,13 +18675,13 @@ var xy = {
 		hy(), Fv.checked || yy();
 	},
 	onThemeChange() {
-		oy.value = xy[Zv.value] ?? xy.dark, Xb.updateColour(), Xb.updateOpacity(), nx.updateAppearance();
+		oy.value = xy[Zv.value] ?? xy.dark, Zb.updateColour(), Zb.updateOpacity(), rx.updateAppearance();
 	},
 	onControlVisibilityChange() {
-		ox();
+		sx();
 	},
 	onReset() {
-		sx();
+		cx();
 	}
 });
 Sy.load(), Sy.updateAppearance();
@@ -18689,10 +18689,10 @@ var Cy = O_({
 	panel: rv,
 	toggle: iv,
 	list: av,
-	getSlideLayer: () => kb,
+	getSlideLayer: () => Ab,
 	getCurrentSlidePath: () => ky,
 	getOverlayLayers: () => Ay,
-	onRemoveLayer: (e) => vx(e),
+	onRemoveLayer: (e) => xx(e),
 	onOpen() {
 		Tb.setOpen(!1), Eb.setOpen(!1);
 	}
@@ -18999,10 +18999,10 @@ var xb = await Qh("slide"), Sb = await Qh("overlay"), Cb = Sb.config?.color_dict
 	getCurrentSlidePath: () => ky,
 	hasSlide: () => Oy !== null,
 	hasOverlays: () => Object.keys(Ay).length > 0,
-	onSlideSelected: (e) => hx(e),
-	onOverlaySelected: (e) => _x(e),
-	onClearSlide: () => px(),
-	onClearOverlays: () => ux(),
+	onSlideSelected: (e) => gx(e),
+	onOverlaySelected: (e) => bx(e),
+	onClearSlide: () => mx(),
+	onClearOverlays: () => dx(),
 	onOpen() {
 		Cy.setOpen(!1), Eb.setOpen(!1);
 	}
@@ -19179,11 +19179,11 @@ var xb = await Qh("slide"), Sb = await Qh("overlay"), Cb = Sb.config?.color_dict
 	}
 });
 Tb.setOpen(!0);
-var Db = new URLSearchParams(window.location.search).get("slide") ?? (wy.length === 0 ? xb.files[0]?.path ?? null : null);
-if (Db !== null) {
-	ky = Db, Ty = await Xh();
-	let e = await Zh(Db);
-	Oy = e, Tb.setSlide(Db), Tb.updateOverlaySelect(), wy = [{
+var Db = new URLSearchParams(window.location.search), Ob = Db.get("slide") ?? (wy.length === 0 ? xb.files[0]?.path ?? null : null);
+if (Ob !== null) {
+	ky = Ob, Ty = await Xh();
+	let e = await Zh(Ob);
+	Oy = e, Tb.setSlide(Ob), Tb.updateOverlaySelect(), wy = [{
 		name: "slide",
 		url: `/tileserver/layer/slide/${Ty}/zoomify/{TileGroup}/{z}-{x}-{y}@1x.jpg?v=${Ey}`,
 		size: e.slide_dimensions,
@@ -19191,7 +19191,7 @@ if (Db !== null) {
 	}];
 } else wy.length === 0 && (Ty = await Xh());
 Tb.updateActionState();
-var Ob = wy.map((e) => {
+var kb = wy.map((e) => {
 	let t = new gp({
 		url: e.url,
 		size: e.size,
@@ -19202,37 +19202,37 @@ var Ob = wy.map((e) => {
 		title: e.name,
 		source: t
 	});
-}), kb = Ob[0];
-kb === void 0 && (kb = new Cs({ title: "slide" }), Ob.push(kb)), kb.setZIndex(0);
-var Ab = kb.getSource(), jb, Mb, Nb;
-if (Ab !== null) {
-	let e = Ab.getTileGrid();
-	jb = e.getResolutions(), Mb = e.getExtent(), Nb = new Zt({
+}), Ab = kb[0];
+Ab === void 0 && (Ab = new Cs({ title: "slide" }), kb.push(Ab)), Ab.setZIndex(0);
+var jb = Ab.getSource(), Mb, Nb, Pb;
+if (jb !== null) {
+	let e = jb.getTileGrid();
+	Mb = e.getResolutions(), Nb = e.getExtent(), Pb = new Zt({
 		code: "ZoomifyProjection",
 		units: "pixels",
-		extent: Mb,
+		extent: Nb,
 		metersPerUnit: wy[0].mpp * 1e-6,
 		getPointResolution(e) {
 			return e;
 		}
 	});
-} else jb = [1], Mb = [
+} else Mb = [1], Nb = [
 	0,
 	-1,
 	1,
 	0
-], Nb = new Zt({
+], Pb = new Zt({
 	code: "ZoomifyProjectionEmpty",
 	units: "pixels",
-	extent: Mb,
+	extent: Nb,
 	metersPerUnit: 1,
 	getPointResolution(e) {
 		return e;
 	}
 });
-var Pb = .1;
-function Fb(e) {
-	let t = e[2] - e[0], n = e[3] - e[1], r = t * Pb, i = n * Pb;
+var Fb = .1;
+function Ib(e) {
+	let t = e[2] - e[0], n = e[3] - e[1], r = t * Fb, i = n * Fb;
 	return [
 		e[0] - r,
 		e[1] - i,
@@ -19240,27 +19240,27 @@ function Fb(e) {
 		e[3] + i
 	];
 }
-ir(Nb);
-var Ib = new ds({
-	projection: Nb,
-	resolutions: jb,
-	extent: Fb(Mb),
+ir(Pb);
+var Lb = new ds({
+	projection: Pb,
+	resolutions: Mb,
+	extent: Ib(Nb),
 	constrainOnlyCenter: !0,
 	smoothExtentConstraint: !0,
 	smoothResolutionConstraint: !1,
 	center: [.5, -.5],
-	resolution: jb[0]
+	resolution: Mb[0]
 }), $ = new Nf({
 	target: U_,
-	layers: Ob,
-	view: Ib,
+	layers: kb,
+	view: Lb,
 	controls: Le({
 		zoom: !1,
 		rotate: !1
 	}),
 	interactions: Cf({ mouseWheelZoom: !1 })
-}), Lb = null;
-async function Rb(e) {
+}), Rb = null;
+async function zb(e) {
 	l_(e, My, Fy);
 	for (let t of e.layers) {
 		let e = new Map(t.types.map((e) => [e.annotationType, [...e.colour]])), n = new Map(t.types.map((e) => [e.annotationType, e.visible])), r = new Map(t.types.map((e) => [e.annotationType, e.opacity]));
@@ -19274,19 +19274,19 @@ async function Rb(e) {
 	}
 	lb(), Eb.render();
 }
-async function zb(e) {
-	await hx(e.slide.path);
+async function Bb(e) {
+	await gx(e.slide.path);
 	let t = [...e.overlays].sort((e, t) => e.order - t.order);
 	for (let e of t) {
-		await _x(e.path);
+		await bx(e.path);
 		let t = c_(Ay, e.name);
 		t.setVisible(e.visible), t.setOpacity(e.opacity), t.setZIndex(e.zIndex ?? void 0);
 	}
-	await Rb(e.annotations), Cy.render(), Xv.checked = e.scaleBar.enabled, Y_.checked = e.scaleBar.included, oy.value = e.scaleBar.colour, sy.value = e.scaleBar.opacity.toString(), ly.value = e.scaleBar.size, uy.value = e.scaleBar.units, Xb.updateSize();
+	await zb(e.annotations), Cy.render(), Xv.checked = e.scaleBar.enabled, Y_.checked = e.scaleBar.included, oy.value = e.scaleBar.colour, sy.value = e.scaleBar.opacity.toString(), ly.value = e.scaleBar.size, uy.value = e.scaleBar.units, Zb.updateSize();
 	let n = $.getView();
 	n.setCenter(e.viewport.centre), n.setZoom(e.viewport.zoom), n.setRotation(e.viewport.rotation);
 }
-function Bb() {
+function Vb() {
 	let e = [...My].map((e) => {
 		let t = Fy.get(e) ?? [], n = Py.get(e), r = Iy.get(e), i = Ly.get(e);
 		return {
@@ -19312,7 +19312,7 @@ function Bb() {
 		layers: e
 	};
 }
-function Vb() {
+function Hb() {
 	let e = $.getView(), t = e.getCenter(), n = $.getLayers().getArray(), r = Object.entries(Ay).filter(([e]) => !/\.(mha|npy)$/i.test(jy.get(e) ?? "")).map(([e, t]) => ({
 		name: e,
 		path: jy.get(e) ?? null,
@@ -19330,7 +19330,7 @@ function Vb() {
 			rotation: e.getRotation()
 		},
 		overlays: r,
-		annotations: Bb(),
+		annotations: Vb(),
 		scaleBar: {
 			enabled: Xv.checked,
 			included: Y_.checked,
@@ -19341,14 +19341,14 @@ function Vb() {
 		}
 	};
 }
-var Hb = d_({
+var Ub = d_({
 	button: K_,
 	hasSlide: () => Oy !== null,
 	async onSnapshot() {
 		if (ky === null) return;
-		let e = await qg($, Y_.checked ? Lb?.element ?? null : null), t = `${Wg(ky)}_snapshot`, n = e;
+		let e = await qg($, Y_.checked ? Rb?.element ?? null : null), t = `${Wg(ky)}_snapshot`, n = e;
 		if (X_.checked) {
-			let t = Qg(Vb());
+			let t = Qg(Hb());
 			n = new Blob([
 				e.slice(0, -12),
 				t,
@@ -19357,32 +19357,32 @@ var Hb = d_({
 		}
 		Jg(n, `${t}.png`);
 	}
-}), Ub = null;
+}), Wb = null;
 Z_.addEventListener("click", () => {
 	Q_.click();
 }), t_(Q_, $.getTargetElement(), async (e) => {
 	if (!Z_.disabled) {
 		Z_.disabled = !0;
 		try {
-			await u_(await n_(e), $h, zb);
+			await u_(await n_(e), $h, Bb);
 		} catch (e) {
 			console.error("Failed to load snapshot metadata.", e);
 			let t = e instanceof Error ? e.message : "Unknown error.";
-			Ub !== null && clearTimeout(Ub), $_.textContent = `Failed to load snapshot metadata: ${t}`, $_.classList.add("visible"), Ub = setTimeout(() => {
-				$_.classList.remove("visible"), $_.textContent = "", Ub = null;
+			Wb !== null && clearTimeout(Wb), $_.textContent = `Failed to load snapshot metadata: ${t}`, $_.classList.add("visible"), Wb = setTimeout(() => {
+				$_.classList.remove("visible"), $_.textContent = "", Wb = null;
 			}, 4e3);
 		} finally {
 			Z_.disabled = !1;
 		}
 	}
 });
-var Wb = Ug({
+var Gb = Ug({
 	map: $,
 	element: G_,
 	onChange(e) {
-		Hb.setLoading(e);
+		Ub.setLoading(e);
 	}
-}), Gb = new kd({
+}), Kb = new kd({
 	source: my,
 	style: new Lu({
 		fill: new Fu({ color: "rgba(255, 215, 0, 0.22)" }),
@@ -19400,11 +19400,11 @@ var Wb = Ug({
 		})
 	})
 });
-Gb.setZIndex(1e4), $.addLayer(Gb);
-var Kb = Og({
+Kb.setZIndex(1e4), $.addLayer(Kb);
+var qb = Og({
 	map: $,
 	viewerApp: W_,
-	getSlideSource: () => kb.getSource(),
+	getSlideSource: () => Ab.getSource(),
 	zoomVisibleInput: Iv,
 	zoomLevelVisibleInput: Lv,
 	rotationVisibleInput: Rv,
@@ -19415,9 +19415,9 @@ var Kb = Og({
 	mousePositionVisibleInput: Gv,
 	mouseWheelZoomSensitivitySelect: Jv,
 	zoomButtonStepSelect: Yv
-}), { fullscreen: qb, mousePositionControl: Jb, rotate: Yb } = Kb, Xb = __({
+}), { fullscreen: Jb, mousePositionControl: Yb, rotate: Xb } = qb, Zb = __({
 	map: $,
-	hasSlide: () => kb.getSource() !== null,
+	hasSlide: () => Ab.getSource() !== null,
 	enabledInput: Xv,
 	colourInput: oy,
 	opacityInput: sy,
@@ -19425,21 +19425,21 @@ var Kb = Og({
 	sizeSelect: ly,
 	unitsSelect: uy,
 	onControlChange(e) {
-		Lb = e, window.scaleLineControl = e;
+		Rb = e, window.scaleLineControl = e;
 	}
-}), Zb = w_({
+}), Qb = w_({
 	map: $,
-	source: Ab,
-	projection: Nb,
-	extent: Mb,
+	source: jb,
+	projection: Pb,
+	extent: Nb,
 	sizeSelect: qv,
 	visibleInput: Kv,
-	hasSlide: () => kb.getSource() !== null
-}), Qb = Zb.control, $b = new Yh();
-$.addControl($b);
-var ex = null, tx = null, nx = Hg({
+	hasSlide: () => Ab.getSource() !== null
+}), $b = Qb.control, ex = new Yh();
+$.addControl(ex);
+var tx = null, nx = null, rx = Hg({
 	map: $,
-	projection: Nb,
+	projection: Pb,
 	themeSelect: Zv,
 	gridThemeSelect: Qv,
 	gridOpacityInput: $v,
@@ -19449,27 +19449,27 @@ var ex = null, tx = null, nx = Hg({
 	graticuleVisibleInput: zv,
 	screenSpaceGraticuleVisibleInput: Bv,
 	onGraticulesChange(e, t) {
-		ex = e, tx = t, window.graticule = ex, window.screenSpaceGraticule = tx;
+		tx = e, nx = t, window.graticule = tx, window.screenSpaceGraticule = nx;
 	}
-}), { graticuleToggle: rx, screenSpaceGraticuleToggle: ix } = nx, ax = document.createElement("div");
-ax.className = "viewer-tools-group ol-unselectable", $.getOverlayContainerStopEvent().append(ax), ax.append(Yb.element, rx.element, ix.element);
-function ox() {
-	Kb.updateVisibility(), nx.updateVisibility(), Zb.updateVisibility(), q_.classList.toggle("viewer-control-hidden", !J_.checked);
-}
+}), { graticuleToggle: ix, screenSpaceGraticuleToggle: ax } = rx, ox = document.createElement("div");
+ox.className = "viewer-tools-group ol-unselectable", $.getOverlayContainerStopEvent().append(ox), ox.append(Xb.element, ix.element, ax.element);
 function sx() {
-	Sy.resetValues(), hy(), yy(), Sy.updateAppearance(), nx.updateAppearance(), nx.updateSpacing(), nx.updateLabels(), ox(), Zb.updateSize(), Kb.updateMouseWheelZoomSensitivity(), Kb.updateZoomButtonStep(), Xb.updateSize(), Xb.updateUnits(), Xb.updateVisibility(), Xb.updateColour(), Xb.updateOpacity(), Sy.clearSavedSettings();
+	qb.updateVisibility(), rx.updateVisibility(), Qb.updateVisibility(), q_.classList.toggle("viewer-control-hidden", !J_.checked);
+}
+function cx() {
+	Sy.resetValues(), hy(), yy(), Sy.updateAppearance(), rx.updateAppearance(), rx.updateSpacing(), rx.updateLabels(), sx(), Qb.updateSize(), qb.updateMouseWheelZoomSensitivity(), qb.updateZoomButtonStep(), Zb.updateSize(), Zb.updateUnits(), Zb.updateVisibility(), Zb.updateColour(), Zb.updateOpacity(), Sy.clearSavedSettings();
 }
 Sy.bindEvents();
-function cx(e) {
-	Kb.setViewerEnabled(e), nx.setViewerEnabled(e), Xb.setViewerEnabled(e), Zb.setViewerEnabled(e);
+function lx(e) {
+	qb.setViewerEnabled(e), rx.setViewerEnabled(e), Zb.setViewerEnabled(e), Qb.setViewerEnabled(e);
 }
-if (cx(Ab !== null), ox(), Ab !== null) {
-	$.getView().fit(Mb);
-	let e = dx();
+if (lx(jb !== null), sx(), jb !== null) {
+	$.getView().fit(Nb);
+	let e = fx();
 	e !== null && ($.getView().setCenter(e.center), $.getView().setZoom(e.zoom));
 }
 $.on("moveend", () => {
-	fx(), Kb.updateZoomLevel();
+	px(), qb.updateZoomLevel();
 }), $.on("singleclick", async (e) => {
 	if (!Pv.checked || My.size === 0) return;
 	fy += 1;
@@ -19483,26 +19483,26 @@ $.on("moveend", () => {
 		console.error("Failed to inspect annotation.", e);
 	}
 });
-function lx() {
+function ux() {
 	for (let e of Object.values(Ay)) {
 		e.setSource(null), $.removeLayer(e);
-		let t = Ob.indexOf(e);
-		t !== -1 && Ob.splice(t, 1);
+		let t = kb.indexOf(e);
+		t !== -1 && kb.splice(t, 1);
 	}
 	for (let e of Object.keys(Ay)) delete Ay[e];
 	jy.clear(), My.clear(), Fy.clear(), Py.clear(), Iy.clear(), Ly.clear(), by(), Ry = "type", zy = null, By = null, Uy = [], Wy.clear(), Eb.render(), Cy.render(), Tb.updateActionState();
 }
-async function ux() {
-	await eg(), lx(), await eb();
+async function dx() {
+	await eg(), ux(), await eb();
 }
-function dx() {
+function fx() {
 	let e = new URLSearchParams(window.location.search), t = Number(e.get("x")), n = Number(e.get("y")), r = Number(e.get("zoom"));
 	return e.get("x") === null || e.get("y") === null || e.get("zoom") === null || !Number.isFinite(t) || !Number.isFinite(n) || !Number.isFinite(r) ? null : {
 		center: [t, n],
 		zoom: r
 	};
 }
-function fx() {
+function px() {
 	if (ky === null) return;
 	let e = $.getView(), t = e.getCenter(), n = e.getZoom();
 	if (t === void 0 || n === void 0) return;
@@ -19511,9 +19511,9 @@ function fx() {
 	let i = r.searchParams.toString().replace(/%2F/gi, "/");
 	window.history.replaceState({}, "", `${r.pathname}?${i}${r.hash}`);
 }
-async function px() {
+async function mx() {
 	if (Ty === null) throw Error("No TileServer session is available.");
-	await tg(), lx(), await eb(), ky = null, Oy = null, wy.length = 0, Ey += 1, Dy += 1, kb.setSource(null), Zb.setSource(null), Cy.render();
+	await tg(), ux(), await eb(), ky = null, Oy = null, wy.length = 0, Ey += 1, Dy += 1, Ab.setSource(null), Qb.setSource(null), Cy.render();
 	let e = [
 		0,
 		-1,
@@ -19536,14 +19536,14 @@ async function px() {
 		center: [.5, -.5],
 		resolution: t[0]
 	});
-	$.setView(r), Zb.setView(n, e), nx.setProjection(n, { preserveActive: !1 });
+	$.setView(r), Qb.setView(n, e), rx.setProjection(n, { preserveActive: !1 });
 	let i = new URL(window.location.href);
-	i.search = "", i.hash = "", window.history.replaceState({}, "", i), cx(!1), Kb.updateZoomLevel(), Tb.updateActionState(), Hb.updateButton();
+	i.search = "", i.hash = "", window.history.replaceState({}, "", i), lx(!1), qb.updateZoomLevel(), Tb.updateActionState(), Ub.updateButton();
 }
-async function mx(e) {
+async function hx(e) {
 	if (Ty === null) throw Error("Dynamic slide switching requires a TileServer session.");
 	let t = await Zh(e);
-	lx(), await eb(), Oy = t, ky = e, Tb.setSlide(e), Tb.updateOverlaySelect(), Tb.updateActionState(), Ey += 1;
+	ux(), await eb(), Oy = t, ky = e, Tb.setSlide(e), Tb.updateOverlaySelect(), Tb.updateActionState(), Ey += 1;
 	let n = H_(Ty, t, Ey), r = n.getTileGrid(), i = r.getExtent(), a = r.getResolutions(), o = new Zt({
 		code: "ZoomifyProjection",
 		units: "pixels",
@@ -19554,25 +19554,42 @@ async function mx(e) {
 	let s = [(i[0] + i[2]) / 2, (i[1] + i[3]) / 2], c = new ds({
 		projection: o,
 		resolutions: a,
-		extent: Fb(i),
+		extent: Ib(i),
 		constrainOnlyCenter: !0,
 		smoothExtentConstraint: !0,
 		smoothResolutionConstraint: !1,
 		center: s,
 		resolution: a[0]
 	});
-	c.fit(i, { size: $.getSize() }), $.setView(c), Zb.setView(o, i), nx.setProjection(o), kb.setSource(n), Zb.setSource(n), Cy.render(), cx(!0), fx(), Kb.updateZoomLevel();
+	c.fit(i, { size: $.getSize() }), $.setView(c), Qb.setView(o, i), rx.setProjection(o), Ab.setSource(n), Qb.setSource(n), vx(), Cy.render(), lx(!0), px(), qb.updateZoomLevel();
 }
-async function hx(e) {
-	Wb.begin();
+async function gx(e) {
+	Gb.begin();
 	try {
-		return await mx(e);
+		return await hx(e);
 	} finally {
-		Wb.end();
+		Gb.end();
 	}
 }
 Cy.render();
-async function gx(e, t = null) {
+function _x(e) {
+	let t = document.getElementById("comparison-map");
+	t.hidden = !1, W_.classList.add("dual-view-active"), $.updateSize();
+	let n = new Nf({
+		target: t,
+		layers: [new Cs({ source: e.getSource() })],
+		view: $.getView(),
+		controls: []
+	});
+	e.once("change:source", () => {
+		n.dispose(), t.hidden = !0, W_.classList.remove("dual-view-active"), $.updateSize();
+	});
+}
+function vx() {
+	Db.get("compare") === "slide" && Ab.getSource() !== null && _x(Ab);
+}
+vx();
+async function yx(e, t = null) {
 	if (Ty === null || Oy === null) throw Error("Dynamic overlay loading requires a loaded slide.");
 	let n = e.split(".").pop().toLowerCase(), r = n === "npy" || n === "mha", i = Wg(e), a = new URLSearchParams(window.location.search).get("compare");
 	if (r && (t === null || i !== a)) throw Error("Registration comparison requires a moving layer and a matching compare name.");
@@ -19604,37 +19621,28 @@ async function gx(e, t = null) {
 	});
 	if (Ay[i] !== void 0) Ay[i].setSource(l), Ay[i].setVisible(!0);
 	else {
-		let e = [kb, ...Object.values(Ay)], t = Math.max(...e.map((e) => e.getZIndex() ?? 0)), n = new Cs({
+		let e = [Ab, ...Object.values(Ay)], t = Math.max(...e.map((e) => e.getZIndex() ?? 0)), n = new Cs({
 			title: i,
 			source: l,
 			opacity: .75
 		});
-		n.setZIndex(t + 1), Ay[i] = n, $.addLayer(n), Ob.push(n);
+		n.setZIndex(t + 1), Ay[i] = n, $.addLayer(n), kb.push(n);
 	}
 	if (!o && i === a) {
-		let e = document.getElementById("comparison-map"), t = Ay[i];
-		e.hidden = !1, W_.classList.add("dual-view-active"), t.setVisible(!1), $.updateSize();
-		let n = new Nf({
-			target: e,
-			layers: [new Cs({ source: l })],
-			view: $.getView(),
-			controls: []
-		});
-		t.once("change:source", () => {
-			n.dispose(), e.hidden = !0, W_.classList.remove("dual-view-active"), $.updateSize();
-		});
+		let e = Ay[i];
+		e.setVisible(!1), _x(e);
 	}
 	return Cy.render(), Tb.updateActionState(), c;
 }
-async function _x(e, t = null) {
-	Wb.begin();
+async function bx(e, t = null) {
+	Gb.begin();
 	try {
-		return await gx(e, t);
+		return await yx(e, t);
 	} finally {
-		Wb.end();
+		Gb.end();
 	}
 }
-async function vx(e) {
+async function xx(e) {
 	let t = Ay[e], n = My.has(e);
 	if (t === void 0) throw Error(`Overlay is not loaded: ${e}`);
 	let r = t.getSource();
@@ -19644,10 +19652,10 @@ async function vx(e) {
 	} catch (e) {
 		throw t.setSource(r), t.setVisible(!0), $.addLayer(t), e;
 	}
-	let i = Ob.indexOf(t);
-	i !== -1 && Ob.splice(i, 1), My.delete(e), Fy.delete(e), cb(e), delete Ay[e], jy.delete(e), n && (hy(), vy(e), await rb({ refresh: !1 }), lb()), Cy.render(), Tb.updateActionState();
+	let i = kb.indexOf(t);
+	i !== -1 && kb.splice(i, 1), My.delete(e), Fy.delete(e), cb(e), delete Ay[e], jy.delete(e), n && (hy(), vy(e), await rb({ refresh: !1 }), lb()), Cy.render(), Tb.updateActionState();
 }
-async function yx(e) {
+async function Sx(e) {
 	if (My.size === 0) throw Error("No annotation overlay is loaded.");
 	let t = e instanceof Map ? [...e.entries()] : Object.entries(e), n = new Map(t);
 	await og(n), Ny.clear();
@@ -19655,28 +19663,28 @@ async function yx(e) {
 	lb();
 }
 Object.assign(window, {
-	clearOverlays: ux,
-	extent: Mb,
-	fullscreen: qb,
-	graticule: ex,
-	graticuleToggle: rx,
-	layerSwitcher: $b,
-	layers: Ob,
+	clearOverlays: dx,
+	extent: Nb,
+	fullscreen: Jb,
+	graticule: tx,
+	graticuleToggle: ix,
+	layerSwitcher: ex,
+	layers: kb,
 	layersData: wy,
-	loadOverlay: _x,
+	loadOverlay: bx,
 	map: $,
-	mousePositionControl: Jb,
+	mousePositionControl: Yb,
 	overlayLayers: Ay,
-	overviewMapControl: Qb,
-	projection: Nb,
-	removeOverlay: vx,
-	removeSlide: px,
-	resolutions: jb,
-	rotate: Yb,
-	scaleLineControl: Lb,
-	screenSpaceGraticule: tx,
-	screenSpaceGraticuleToggle: ix,
-	setAnnotationColors: yx,
-	switchSlide: hx,
-	view: Ib
+	overviewMapControl: $b,
+	projection: Pb,
+	removeOverlay: xx,
+	removeSlide: mx,
+	resolutions: Mb,
+	rotate: Xb,
+	scaleLineControl: Rb,
+	screenSpaceGraticule: nx,
+	screenSpaceGraticuleToggle: ax,
+	setAnnotationColors: Sx,
+	switchSlide: gx,
+	view: Lb
 });

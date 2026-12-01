@@ -4069,6 +4069,7 @@ async function switchSlideImpl(slidePath) {
 
     slideLayer.setSource(source);
     overviewMapController.setSource(source);
+    showCurrentSlideComparison();
 
     layersPanelController.render();
 
@@ -4088,6 +4089,36 @@ async function switchSlide(slidePath) {
 }
 
 layersPanelController.render();
+
+function showLinkedComparison(layer) {
+    const comparisonTarget = document.getElementById("comparison-map");
+
+    comparisonTarget.hidden = false;
+    viewerApp.classList.add("dual-view-active");
+    map.updateSize();
+
+    const comparisonMap = new OlMap({
+        target: comparisonTarget,
+        layers: [new TileLayer({ source: layer.getSource() })],
+        view: map.getView(),
+        controls: [],
+    });
+
+    layer.once("change:source", () => {
+        comparisonMap.dispose();
+        comparisonTarget.hidden = true;
+        viewerApp.classList.remove("dual-view-active");
+        map.updateSize();
+    });
+}
+
+function showCurrentSlideComparison() {
+    if (params.get("compare") === "slide" && slideLayer.getSource() !== null) {
+        showLinkedComparison(slideLayer);
+    }
+}
+
+showCurrentSlideComparison();
 
 async function loadOverlayImpl(overlayPath, movingLayer = null) {
     if (sessionId === null || currentSlideInfo === null) {
@@ -4306,27 +4337,9 @@ async function loadOverlayImpl(overlayPath, movingLayer = null) {
     }
 
     if (!isAnnotation && layerName === comparisonName) {
-        const comparisonTarget = document.getElementById("comparison-map");
         const overlayLayer = overlayLayers[layerName];
-
-        comparisonTarget.hidden = false;
-        viewerApp.classList.add("dual-view-active");
         overlayLayer.setVisible(false);
-        map.updateSize();
-
-        const comparisonMap = new OlMap({
-            target: comparisonTarget,
-            layers: [new TileLayer({ source })],
-            view: map.getView(),
-            controls: [],
-        });
-
-        overlayLayer.once("change:source", () => {
-            comparisonMap.dispose();
-            comparisonTarget.hidden = true;
-            viewerApp.classList.remove("dual-view-active");
-            map.updateSize();
-        });
+        showLinkedComparison(overlayLayer);
     }
 
     layersPanelController.render();
