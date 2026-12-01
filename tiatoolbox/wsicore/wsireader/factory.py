@@ -22,14 +22,14 @@ if TYPE_CHECKING:  # pragma: no cover
 
     from .annotation_store import AnnotationStoreReader
     from .base import (
-        FsspecJsonWSIReader,
-        TIFFWSIReader,
         VirtualWSIReader,
         WSIReader,
     )
     from .dicom import DICOMWSIReader
+    from .fsspec_json import FsspecJsonWSIReader
     from .ngff import NGFFWSIReader
     from .openslide import OpenSlideWSIReader
+    from .tiff import TIFFWSIReader
     from .types import WSIReaderExtraParams, WSIReaderParams
 
 
@@ -230,7 +230,7 @@ def try_fsspec(
     power: Number | None,
 ) -> FsspecJsonWSIReader | None:
     """Try to create a FsspecJsonWSIReader if the input is a valid Zarr fsspec."""
-    from .base import FsspecJsonWSIReader  # noqa: PLC0415
+    from .fsspec_json import FsspecJsonWSIReader  # noqa: PLC0415
 
     if is_valid_zarr_fsspec(input_img):
         return FsspecJsonWSIReader(input_img, mpp=mpp, power=power)
@@ -280,7 +280,7 @@ def try_ome_tiff(
     post_proc: WSIPostProc,
 ) -> TIFFWSIReader | None:
     """Try to create a TIFFWSIReader for OME-TIFF or QPTIFF formats."""
-    from .base import TIFFWSIReader  # noqa: PLC0415
+    from .tiff import TIFFWSIReader  # noqa: PLC0415
 
     if (
         suffixes[-2:] in ([".ome", ".tiff"], [".ome", ".tif"])

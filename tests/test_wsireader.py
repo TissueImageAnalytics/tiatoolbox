@@ -62,6 +62,7 @@ from tiatoolbox.wsicore.wsireader import (
     is_zarr,
     jp2,
     ngff,
+    tiff,
     transformed,
 )
 from tiatoolbox.wsicore.wsireader.detection import is_valid_zarr_fsspec
@@ -2094,7 +2095,7 @@ def test_arrayview_unsupported_axes() -> None:
     """Test unsupported axes in ArrayView."""
     array = zarr.ones((128, 128, 3))
     array_view = ArrayView(array=array, axes="FOO")
-    with pytest.raises(ValueError, match="Unsupported axes"):
+    with pytest.raises(IndexError, match="Unsupported axes"):
         array_view[:64, :64, :]
 
 
@@ -3115,7 +3116,7 @@ def test_post_proc_applied() -> None:
     mock_reader = SimpleNamespace(post_proc=mock_post_proc)
 
     # Create a delegate with the mock reader
-    delegate = wsireader.TIFFWSIReaderDelegate.__new__(wsireader.TIFFWSIReaderDelegate)
+    delegate = tiff.TIFFWSIReaderDelegate.__new__(tiff.TIFFWSIReaderDelegate)
     delegate.reader = mock_reader
 
     # Simulate the logic that includes the yellow line
@@ -3159,7 +3160,9 @@ def test_fsspec_json_wsi_reader_instantiation() -> None:
             "tiatoolbox.wsicore.wsireader.factory.is_valid_zarr_fsspec",
             return_value=True,
         ),
-        patch("tiatoolbox.wsicore.wsireader.base.FsspecJsonWSIReader") as mock_reader,
+        patch(
+            "tiatoolbox.wsicore.wsireader.fsspec_json.FsspecJsonWSIReader"
+        ) as mock_reader,
     ):
         WSIReader.open(input_path, mpp, power)
         mock_reader.assert_called_once_with(input_path, mpp=mpp, power=power)
