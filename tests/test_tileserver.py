@@ -910,6 +910,147 @@ def test_visualize_beta_rejects_unsafe_file_paths(
             assert response.get_data(as_text=True) == "Invalid slide path."
 
 
+@pytest.mark.parametrize(
+    ("prop", "expected_status"),
+    [
+        (None, 200),
+        ("area", 200),
+        ("missing", 422),
+        ("mixed", 422),
+        ("sparse", 422),
+        ("class", 422),
+    ],
+)
+def test_snapshot_inspection_checks_annotation_property(
+    tmp_path: Path,
+    prop: str | None,
+    expected_status: int,
+) -> None:
+    """Only restore properties with usable values throughout the overlay."""
+    store = SQLiteStore(tmp_path / "cells.db")
+    store.append(
+        Annotation(
+            Point(0, 0),
+            {"type": "Tumour", "area": 1.5, "mixed": 2, "sparse": 5, "class": 1},
+        ),
+    )
+    store.append(
+        Annotation(
+            Point(1, 1),
+            {"type": "Tumour", "area": 3, "mixed": "unknown", "class": 1},
+        ),
+    )
+    store.close()
+
+    app = TileServer("Testing TileServer", {}, legacy=False, overlay_directory=tmp_path)
+    data = {"overlay_path": "overlays/cells.db"}
+    if prop is not None:
+        data["property"] = prop
+
+    with app.test_client() as client:
+        response = client.post("/tileserver/overlay/types", data=data)
+
+    assert response.status_code == expected_status
+    if expected_status == 200:
+        assert response.get_json() == ["Tumour"]
+    else:
+        assert response.mimetype == "text/plain"
+        assert (
+            response.get_data(as_text=True)
+            == "Unavailable snapshot annotation property."
+        )
+
+
+@pytest.mark.parametrize(
+    ("name", "expected_status", "expected_message"),
+    [
+        ("absent.db", 404, "Snapshot overlay is unavailable."),
+        ("notes.txt", 422, "Unsupported snapshot overlay format."),
+    ],
+)
+def test_snapshot_inspection_rejects_unavailable_overlays(
+    tmp_path: Path,
+    name: str,
+    expected_status: int,
+    expected_message: str,
+) -> None:
+    """Distinguish a missing overlay from an existing unsupported file."""
+    (tmp_path / "notes.txt").write_text("notes", encoding="utf-8")
+    app = TileServer("Testing TileServer", {}, legacy=False, overlay_directory=tmp_path)
+
+    with app.test_client() as client:
+        response = client.post(
+            "/tileserver/overlay/types",
+            data={"overlay_path": f"overlays/{name}"},
+        )
+
+    assert response.status_code == expected_status
+    assert response.get_data(as_text=True) == expected_message
+
+
+def test_snapshot_inspection_accepts_tiled_image(remote_sample: Callable) -> None:
+    """A readable tiled image has no annotation types."""
+    path = Path(remote_sample("tiled-tiff-1-small-jpeg"))
+    app = TileServer(
+        "Testing TileServer",
+        {},
+        legacy=False,
+        overlay_directory=path.parent,
+    )
+
+    with app.test_client() as client:
+        response = client.post(
+            "/tileserver/overlay/types",
+            data={"overlay_path": f"overlays/{path.name}"},
+        )
+
+    assert response.status_code == 200
+    assert response.is_json
+    assert response.get_json() is None
+
+
+def test_annotation_store_rejects_unsupported_format(tmp_path: Path) -> None:
+    """Report the unsupported extension when opening an annotation store."""
+    message = r"Unsupported annotation overlay format: \.txt"
+    with pytest.raises(ValueError, match=message):
+        TileServer._open_annotation_store(tmp_path / "notes.txt")
+
+
+def test_snapshot_inspection_accepts_png_overlay(tmp_path: Path) -> None:
+    """A readable PNG overlay has no annotation types."""
+    imwrite(tmp_path / "overlay.png", np.zeros((32, 32, 3), dtype=np.uint8))
+    app = TileServer("Testing TileServer", {}, legacy=False, overlay_directory=tmp_path)
+
+    with app.test_client() as client:
+        response = client.post(
+            "/tileserver/overlay/types",
+            data={"overlay_path": "overlays/overlay.png"},
+        )
+
+    assert response.status_code == 200
+    assert response.is_json
+    assert response.get_json() is None
+
+
+def test_snapshot_inspection_rejects_unreadable_image_overlay(tmp_path: Path) -> None:
+    """Reject a damaged image overlay before the viewer switches slides."""
+    (tmp_path / "damaged.png").write_bytes(b"unreadable image")
+    app = TileServer(
+        "Testing TileServer",
+        {},
+        legacy=False,
+        overlay_directory=tmp_path,
+    )
+
+    with app.test_client() as client:
+        response = client.post(
+            "/tileserver/overlay/types",
+            data={"overlay_path": "overlays/damaged.png"},
+        )
+
+    assert response.status_code == 422
+
+
 def test_visualize_beta_rejects_unsafe_overlay_path(
     tmp_path: Path,
 ) -> None:
