@@ -12,6 +12,7 @@ for label formats and worker ownership.
 ``scale_jitter`` and ``crop_size`` crop or zoom each patch before the pipeline,
 in training passes only. Each dataset handles its targets in its own way: see
 its documentation.
+
 """
 
 from __future__ import annotations
@@ -82,7 +83,8 @@ def _load_image(path: str | Path) -> np.ndarray:
     """Decode an image file as RGB, like slide reads, or load ``.npy`` unchanged.
 
     Grayscale and RGBA files become RGB. ``.npy`` arrays keep their channels,
-    which allows training models on single- or multi-channel inputs.
+    which allows training models on single- or multichannel inputs.
+
     """
     path = Path(path)
     if path.suffix.lower() == ".npy":
@@ -122,6 +124,7 @@ def _ensure_tensor_image(
 
     Arrays are HWC (or HW). Tensors are CHW (or HW) unless ``channels_last``,
     which marks the HWC output of an inference-style ``preproc`` function.
+
     """
     if isinstance(image, np.ndarray):
         image = torch.from_numpy(np.ascontiguousarray(image))
@@ -410,6 +413,7 @@ class _TrainingDataset:
         but has its own resource caches and epoch state. Use it to apply
         training augmentation and deterministic validation preprocessing to
         the same split indices without scanning files or slides again.
+
         """
         dataset = copy.copy(self)
         # Reset this class's state on the copy, keeping the original independent.
@@ -686,12 +690,13 @@ class PatchMaskPairDataset(_TrainingDataset, Dataset):
     ``(N, H, W[, C])`` array, or the path of a ``.npy`` file holding such a stack.
     ``.npy`` stacks are memory-mapped in each process, so data-loader workers
     never receive copies; in-memory arrays are copied to spawned workers. Use
-    ``target_transform`` to select one channel of multi-channel label arrays.
+    ``target_transform`` to select one channel of multichannel label arrays.
 
     ``scale_jitter`` and ``crop_size`` crop or zoom each pair in training passes,
-    resizing masks by nearest neighbour. Zooming out pads the image with white
+    resizing masks by nearest neighbor. Zooming out pads the image with white
     and the mask with ``target_fill``; pass the task's ``ignore_index`` to keep
     padded pixels out of the loss. It must fit the mask's dtype.
+
     """
 
     def __init__(  # noqa: PLR0913
@@ -781,6 +786,7 @@ class PatchAnnotationDataset(_TrainingDataset, Dataset):
     Use the dataset as a context manager or call ``close()`` to release cached
     files promptly. Supplied stores are borrowed; an in-memory SQLite store is
     snapshotted when workers start, and file-backed stores must first be committed.
+
     """
 
     @classmethod
@@ -810,6 +816,7 @@ class PatchAnnotationDataset(_TrainingDataset, Dataset):
         ``annotation_store_dir/case_1/tile_0.db``. Extra files, missing files,
         duplicate relative stems, and empty matches are rejected to avoid silent
         training target misalignment.
+
         """
         pairs = _collect_strict_relative_stem_pairs(
             patch_dir,
@@ -1013,6 +1020,7 @@ class SlideAnnotationPatchDataset(_TrainingDataset, Dataset):
     resizes it to the training size and builds the target for that window, so
     zooming out needs no padding and thin targets stay exact. ``bounds`` then
     gives the window read.
+
     """
 
     def __init__(  # noqa: PLR0913
@@ -1149,6 +1157,7 @@ class SlideAnnotationPatchDataset(_TrainingDataset, Dataset):
         as :class:`PresenceTargetBuilder`, the result labels patches for
         stratified splits or a :class:`ClassBalancedIndexSampler`. Targets use
         the patch grid, without ``jitter``.
+
         """
         builder = self.target_builder if target_builder is None else target_builder
         targets = []

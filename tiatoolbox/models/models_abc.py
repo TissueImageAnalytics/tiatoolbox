@@ -32,6 +32,7 @@ def unwrap_model(model: nn.Module) -> nn.Module:
     DataParallel, DistributedDataParallel and compiled-module wrappers are
     removed in any nesting order, so state dict keys match the bare model. A
     model that merely owns a submodule called ``module`` is returned unchanged.
+
     """
     while True:
         if isinstance(model, (nn.DataParallel, DistributedDataParallel)):
@@ -55,6 +56,7 @@ def load_model_state_dict(
     legacy formats are handled by the model's own ``load_state_dict``
     implementation. Loading is attempted once, so errors and ``strict=False``
     retain their PyTorch semantics.
+
     """
     state = payload.get("model_state_dict")
     if not isinstance(state, Mapping):

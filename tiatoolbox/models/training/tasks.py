@@ -59,8 +59,9 @@ def _validate_class_indices(
 ) -> None:
     """Raise when supervised targets fall outside ``[0, num_classes)``.
 
-    Reading the result synchronises accelerator tensors, so the trainer passes
+    Reading the result synchronizes accelerator tensors, so the trainer passes
     targets that are still on the CPU.
+
     """
     invalid = (targets < 0) | (targets >= num_classes)
     if bool((invalid & (targets != ignore_index)).any()):
@@ -158,6 +159,7 @@ class TrainingTaskABC(ABC):
     single-batch conveniences built on these hooks; the trainer does not call
     them. Task state is not saved in checkpoints; keep criteria stateless or
     manage custom state explicitly.
+
     """
 
     def __init__(
@@ -176,6 +178,7 @@ class TrainingTaskABC(ABC):
         A tensor is used as it is, which also suits models that return several
         outputs only in training mode. Other outputs need ``output_key``: a
         dictionary key, a sequence index, or a tuple path of them.
+
         """
         return _select_output(output, self.output_key)
 
@@ -212,6 +215,7 @@ class TrainingTaskABC(ABC):
 
         With several components, the trainer also reports each epoch mean as
         ``<name>_loss`` next to the total ``loss``.
+
         """
 
     # Subclasses use task-specific state to normalize their loss components.
@@ -226,6 +230,7 @@ class TrainingTaskABC(ABC):
         Tasks with masked elements or independently averaged components must
         override this with the same keys as ``loss_components``. This lets the
         trainer weight uneven microbatches without retaining graphs.
+
         """
         return {"loss": batch_size}
 
@@ -238,8 +243,9 @@ class TrainingTaskABC(ABC):
         """Raise when a batch's targets cannot supervise the model's output.
 
         The trainer calls this once per batch with targets still on the CPU, so
-        read only the output's shape: reading its values would synchronise with
+        read only the output's shape: reading its values would synchronize with
         the device. Shape errors are left to ``loss_components``.
+
         """
         return
 
@@ -254,6 +260,7 @@ class TrainingTaskABC(ABC):
         The epoch hooks run on a shallow copy of the task, so a running epoch's
         statistics are left untouched provided ``reset_epoch_state`` assigns
         fresh state rather than clearing shared containers in place.
+
         """
         self.validate_targets(output, targets)
         task = copy.copy(self)
@@ -287,6 +294,7 @@ class DenseHeadSpec:
     ``<metric>_<class>``. A listed class that the usual rules leave out of the
     mean (a multiclass class absent from prediction and target, or a wholly
     ignored binary channel) scores NaN.
+
     """
 
     name: str
@@ -308,6 +316,7 @@ class StructuredDenseTask(TrainingTaskABC):
     score prefixes for a single head; multiple heads always retain prefixes.
     Each head is one loss component, so with several heads the history also
     reports each head's weighted mean loss as ``<head>_loss``.
+
     """
 
     def __init__(
@@ -700,6 +709,7 @@ class ClassificationTask(TrainingTaskABC):
     Binary BCE accepts ``(N,)`` or ``(N, 1)``; multi-label BCE accepts ``(N, C)``.
     Use ``single_label`` for a callable cross-entropy loss, including two classes.
     Metrics are epoch accuracy and macro-F1, excluding ``ignore_index``.
+
     """
 
     def __init__(
@@ -979,6 +989,7 @@ class SegmentationTask(StructuredDenseTask):
     ``metric_classes`` selects the classes averaged into Dice/IoU, as for
     :class:`DenseHeadSpec`.
     Use :class:`StructuredDenseTask` for regression or multiple outputs.
+
     """
 
     def __init__(
@@ -1014,6 +1025,7 @@ def _masked_mean(values: torch.Tensor, valid: torch.Tensor) -> torch.Tensor:
     The result is a differentiable zero when nothing is valid. ``torch.where``
     keeps non-finite values at ignored positions out of the sum, and reduced
     precision sums are widened so large masks do not overflow.
+
     """
     if values.dtype in {torch.float16, torch.bfloat16}:
         values = values.float()
@@ -1053,6 +1065,7 @@ class _MetricState:
 
         Fixed-size ``index_add`` counts give ignored elements zero weight, so
         no output shape depends on device-side values.
+
         """
         predictions = predictions.reshape(-1)
         weight = valid.reshape(-1).to(torch.long)

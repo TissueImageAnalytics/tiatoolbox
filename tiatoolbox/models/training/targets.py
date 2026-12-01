@@ -34,6 +34,7 @@ class AnnotationQuery(TypedDict, total=False):
     annotations to the patch box, ``min_area`` drops small annotations, and
     ``distance`` expands the queried region. See
     :meth:`tiatoolbox.annotation.AnnotationStore.query`.
+
     """
 
     where: Predicate | None
@@ -165,6 +166,7 @@ def _rescale_geometry(
     pass over the coordinate array, preserving geometry type and holes. The
     per-coordinate arithmetic matches ``shapely.affinity.translate`` followed
     by ``shapely.affinity.scale`` exactly.
+
     """
     x_min, y_min, x_max, y_max = bounds
     height, width = output_shape
@@ -197,6 +199,7 @@ def _clip_and_rescale_geometry(
     skipping the comparatively expensive shapely intersection. Geometries that
     cross the patch edge are clipped first; polygon parts that collapse to
     lines or points on the crop boundary are dropped.
+
     """
     x_min, y_min, x_max, y_max = bounds
     geom_x_min, geom_y_min, geom_x_max, geom_y_max = geometry.bounds
@@ -331,6 +334,7 @@ class TargetBuilderABC(ABC):
     lets augmentation find them. Every builder accepts the
     :class:`AnnotationQuery` options ``where``, ``geometry_predicate``,
     ``min_area`` and ``distance``.
+
     """
 
     def __init__(
@@ -373,6 +377,7 @@ class TargetBuilderABC(ABC):
         ``patch_bounds`` are interpreted in annotation slide/baseline
         coordinates. Dense target arrays are rescaled to ``output_shape`` in
         patch pixel coordinates.
+
         """
         normalized_bounds = _as_bounds(patch_bounds)
         normalized_shape = _normalize_output_shape(output_shape)
@@ -416,6 +421,7 @@ class _CombinedTargetBuilder(TargetBuilderABC):
     With query settings of its own, a combiner runs one store query for all its
     children, which may then have no query settings, at any depth. Without them,
     each child runs its own query.
+
     """
 
     def __init__(
@@ -505,6 +511,7 @@ class CompositeTargetBuilder(_CombinedTargetBuilder):
     or ``distance`` is set on the composite, a single shared query is issued
     and its result is handed to every child, which then may not have query
     settings of its own.
+
     """
 
 
@@ -514,6 +521,7 @@ class StackedTargetBuilder(_CombinedTargetBuilder):
     Children query as for :class:`CompositeTargetBuilder`: one shared query when
     the stack has query settings, which children then may not have, and
     otherwise one query per child.
+
     """
 
     def __init__(
@@ -562,6 +570,7 @@ def _paint_order(annotations: dict[str, Annotation]) -> list[Annotation]:
     Store query order is not insertion order (SQLite follows its spatial index),
     so overlaps need an explicit rule to give the same mask for every store
     type. Ties, including zero-area points and lines, are broken by key.
+
     """
     return [
         annotations[key]
@@ -578,10 +587,11 @@ class MaskTargetBuilder(TargetBuilderABC):
     smaller (typically nested) annotations take precedence; ties are broken by
     annotation key. The result does not depend on the store's query order.
 
-    By default each annotation is painted with its class label. With
+    By default, each annotation is painted with its class label. With
     ``instance_ids=True`` each painted annotation gets its own ID (1, 2, ... in
     paint order) and ``class_mapping`` only selects the annotations to include;
     derive distance or horizontal/vertical maps with ``target_transform``.
+
     """
 
     def __init__(
@@ -707,6 +717,7 @@ class _CoverageTargetBuilder(TargetBuilderABC):
 
     A zero ``min_fraction`` still requires positive coverage. Exact coverage
     measures area; rasterized coverage also counts point and line annotations.
+
     """
 
     def __init__(
@@ -751,6 +762,7 @@ class PresenceTargetBuilder(_CoverageTargetBuilder):
 
     A zero threshold still requires positive coverage. Exact coverage measures
     area; use rasterized coverage to include point or line annotations.
+
     """
 
     def __init__(
@@ -872,6 +884,7 @@ class BinaryDiskTargetBuilder(TargetBuilderABC):
     Annotations are converted to point targets using their original geometry
     centroid. Only centroids whose original coordinates fall inside the patch
     bounds are included.
+
     """
 
     def __init__(

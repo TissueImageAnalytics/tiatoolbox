@@ -4,6 +4,7 @@ The trainer writes ``model_config.yaml`` next to the weights. It has the same
 ``architecture``/``ioconfig``/``dataset`` layout as the entries in
 ``tiatoolbox/data/pretrained_model.yaml``, so a trained model is rebuilt the same
 way as a pretrained one, and can be passed straight to an inference engine.
+
 """
 
 from __future__ import annotations

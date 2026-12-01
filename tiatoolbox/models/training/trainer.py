@@ -57,6 +57,7 @@ def _inner_datasets(dataset: Dataset) -> Iterator[Dataset]:
 
     Training datasets and other epoch-aware datasets are leaves, as are
     datasets without a ``dataset``/``datasets`` attribute.
+
     """
     if isinstance(dataset, _TrainingDataset) or hasattr(dataset, "set_epoch"):
         yield dataset
@@ -137,6 +138,7 @@ class Trainer:
     epoch's history row and checkpoint are written. With ``export``, ``fit``
     writes ``model_config.yaml`` for :func:`load_trained_model`, pointing at the
     best weights (or at the last checkpoint when best weights are not saved).
+
     """
 
     def __init__(
@@ -262,6 +264,7 @@ class Trainer:
         softmax or sigmoid according to their ``output_mode``, so a head
         trained with BCE must say so, or engines return the wrong
         probabilities.
+
         """
         model = unwrap_model(self.model)
         output_mode = getattr(model, "output_mode", None)
@@ -287,6 +290,7 @@ class Trainer:
 
         Engines apply a TIAToolbox model's ``preproc_func`` to every patch, so
         training datasets should apply the same function as their ``preproc``.
+
         """
         model = unwrap_model(self.model)
         if not isinstance(model, ModelABC):
@@ -693,6 +697,7 @@ class Trainer:
 
         The best score is restored with the checkpoint, so the matching weights
         must stay beside it even if training never improves after resuming.
+
         """
         if not self.config.save_best:
             return
@@ -753,6 +758,7 @@ class Trainer:
         ``loader`` defaults to the validation loader. Epoch-aware datasets and
         samplers are keyed by the number of completed epochs, so repeated calls
         on the same loader see the same deterministic preprocessing.
+
         """
         loader = self.val_loader if loader is None else loader
         if loader is None:
@@ -794,6 +800,7 @@ class Trainer:
         Preset augmentations and standard sampler generators resume reproducibly
         with unchanged data and loader settings. Custom datasets/transforms with
         private mutable state must manage that state themselves.
+
         """
         start_epoch = 0
         if resume_from is not None:

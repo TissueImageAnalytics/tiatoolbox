@@ -8,6 +8,7 @@ strong appearance changes: colour, noise, blur, JPEG and stain augmentation.
 morphology independently of stain appearance. Crops and zooms are dataset
 arguments, as each dataset follows them with its targets in its own way; the
 helpers they share live here.
+
 """
 
 from __future__ import annotations
@@ -55,6 +56,7 @@ class TrainingAugmentationPreset:
     Datasets seed each sample through :meth:`set_random_seed`. Unseeded calls
     draw from the global NumPy stream, which DataLoader seeds in each worker.
     Calls leave the caller's random state alone.
+
     """
 
     def __init__(self, appearance: Callable[[torch.Tensor], torch.Tensor]) -> None:
@@ -94,6 +96,7 @@ def _draw_moves(shape: tuple[int, int]) -> tuple[bool, bool, int]:
     Square inputs turn by any multiple of 90 degrees. Rectangular inputs only
     turn by 0 or 180 degrees, as odd turns would swap height and width and
     break batching with unrotated patches.
+
     """
     flip_x = bool(torch.rand(1) < _MOVE_PROBABILITY)
     flip_y = bool(torch.rand(1) < _MOVE_PROBABILITY)
@@ -240,8 +243,9 @@ def _sample_zoom_window(
     where factors above one zoom in; the others are crops of the output size.
     The factor is never limited by the input size, so the zoom is unbiased: a
     window larger than the input contains it whole and is padded on resizing.
-    By default the window lies at a random position; a ``centred`` window is
+    By default, the window lies at a random position; a ``centred`` window is
     centred on the input, for callers that can read beyond its edges.
+
     """
     in_height, in_width = input_shape
     out_height, out_width = output_shape
@@ -274,6 +278,7 @@ def _window_layout(
     Returns the clipped ``(x_min, y_min, x_max, y_max)`` input window and the
     output box it is resized into, or ``None`` when they do not overlap. The
     rest of the output is padding.
+
     """
     left, top, right, bottom = window
     in_height, in_width = input_shape
@@ -304,6 +309,7 @@ def _zoom_image(
     """Resize a window of an HWC or HW image to ``shape``, padding with white.
 
     A window of the output size is a crop, which needs no resampling.
+
     """
     (left, top, right, bottom), box = _window_layout(window, image.shape[:2], shape)
     tensor = _to_tv_tensor(image)
@@ -359,8 +365,9 @@ def _zoom_mask(
 ) -> np.ndarray:
     """Resize a window of a mask to ``shape``, padding with ``fill``.
 
-    Nearest-neighbour indexing keeps values of any dtype exact, including
+    Nearest-neighbor indexing keeps values of any dtype exact, including
     floating masks.
+
     """
     (left, top, right, bottom), box = _window_layout(window, mask.shape[:2], shape)
     height, width = box[3] - box[1], box[2] - box[0]
@@ -377,6 +384,7 @@ def _map_spatial(
     Spatial arrays start with the image's height and width. Scalars and label
     vectors are returned unchanged. Other arrays or tensors raise, because they
     cannot follow the image.
+
     """
     if isinstance(target, dict):
         return {
@@ -487,6 +495,7 @@ def get_augmentation(level: AugmentationLevel = "medium") -> TrainingAugmentatio
     ``medium`` and ``heavy`` change colour, noise, blur, JPEG and stain
     increasingly strongly, and ``strong`` uses
     :class:`~tiatoolbox.tools.strongaugment.StrongAugment` instead.
+
     """
     if level not in _LEVELS:
         msg = (

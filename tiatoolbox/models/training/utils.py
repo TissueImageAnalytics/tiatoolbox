@@ -38,6 +38,7 @@ def split_indices(
 
     Raises:
         ValueError: Invalid sizes, labels, or incompatible split settings.
+
     """
     if num_samples <= 1:
         msg = "`num_samples` must be at least two."

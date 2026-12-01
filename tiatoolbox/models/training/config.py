@@ -28,6 +28,7 @@ def resolve_trainer_amp(
 
     ``"auto"`` enables it on CUDA. ``True`` enables float16 on CUDA, and
     bfloat16 on any device type with autocast support, such as the CPU.
+
     """
     resolved_device = resolve_trainer_device(device)
     if amp == "auto" or resolved_device.type == "cuda":
@@ -72,6 +73,7 @@ class TrainerConfig:
     ``best_model_weights.pth``. ``save_last`` rewrites the full training state in
     ``last.ckpt`` every ``save_last_every`` epochs, and always after the final
     epoch, including one ended by early stopping.
+
     """
 
     max_epochs: int = 1

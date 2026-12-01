@@ -193,6 +193,7 @@ class GroupedBlockSampler(Sampler[int]):
     when there are many slides. Pass one group ID per sample, such as
     ``dataset.sample_slide_indices`` (indexed by the subset's indices when
     sampling from a ``Subset``).
+
     """
 
     def __init__(
