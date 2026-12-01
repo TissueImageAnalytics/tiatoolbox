@@ -673,6 +673,7 @@ class TIFFWSIReaderDelegate:
     """Delegate class to handle image reading operations.
 
     Currently used in FsspecJsonWSIReader and TIFFWSIReader.
+
     """
 
     def __init__(self, reader: WSIReader, level_arrays: dict[int, ArrayView]) -> None:

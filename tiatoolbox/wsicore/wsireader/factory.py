@@ -22,11 +22,11 @@ if TYPE_CHECKING:  # pragma: no cover
 
     from .annotation_store import AnnotationStoreReader
     from .base import (
-        FsspecJsonWSIReader,
         VirtualWSIReader,
         WSIReader,
     )
     from .dicom import DICOMWSIReader
+    from .fsspec_json import FsspecJsonWSIReader
     from .ngff import NGFFWSIReader
     from .openslide import OpenSlideWSIReader
     from .tiff import TIFFWSIReader

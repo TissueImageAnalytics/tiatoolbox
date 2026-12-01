@@ -85,7 +85,6 @@ class FsspecJsonWSIReader(WSIReader):
         else:  # pragma: no cover
             self.level_arrays = {0: ArrayView(self._zarr_group, axes=self._axes)}
         # ensure level arrays are sorted by descending area
-        from .tiff import TIFFWSIReaderDelegate  # noqa: PLC0415
 
         self.level_arrays = dict(
             sorted(
