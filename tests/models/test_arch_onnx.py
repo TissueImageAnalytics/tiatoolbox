@@ -117,6 +117,7 @@ def _make_data_dependent_output_onnx_model(path: Path) -> None:
     data-dependent, so shape inference leaves it unknown at construction
     time and the mismatch with ``num_classes`` only surfaces at predict
     time.
+
     """
     weights = RNG.standard_normal((4 * 4 * 3, 5)).astype(np.float32) * 0.1
     bias = np.zeros(5, dtype=np.float32)
