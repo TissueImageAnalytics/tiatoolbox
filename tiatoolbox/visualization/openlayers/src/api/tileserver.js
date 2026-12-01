@@ -47,6 +47,31 @@ async function getConfiguredFiles(kind) {
     return response.json();
 }
 
+async function getSnapshotOverlayTypes(path, property = null) {
+    const body = new FormData();
+    body.append("overlay_path", path);
+    if (property !== null) {
+        body.append("property", property);
+    }
+
+    const response = await fetch("/tileserver/overlay/types", {
+        method: "POST",
+        body,
+    });
+
+    if (response.status === 404) {
+        throw new Error(`Snapshot overlay is unavailable: ${path}`);
+    }
+    if (response.status === 422) {
+        throw new Error(`${await response.text()} (${path})`);
+    }
+    if (!response.ok) {
+        throw new Error(`Could not inspect snapshot overlay: ${path}`);
+    }
+
+    return response.json();
+}
+
 async function clearOverlays() {
     const response = await fetch("/tileserver/clear_overlays", {
         method: "PUT",
@@ -514,6 +539,7 @@ export {
     clearOverlays,
     createSession,
     getConfiguredFiles,
+    getSnapshotOverlayTypes,
     loadOverlay,
     loadSlide,
     removeOverlay,

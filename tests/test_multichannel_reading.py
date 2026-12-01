@@ -12,7 +12,7 @@ from defusedxml import ElementTree
 from tiatoolbox import utils
 from tiatoolbox.utils import postproc_defs
 from tiatoolbox.wsicore import wsireader
-from tiatoolbox.wsicore.wsireader import ngff
+from tiatoolbox.wsicore.wsireader import ngff, tiff
 
 
 def test_multichannel_basic_read() -> None:
@@ -111,8 +111,8 @@ def test_visualise_multi_channel(
 
     monkeypatch.setattr(utils.transforms, "background_composite", fake_bg_composite)
 
-    wsi = wsireader.TIFFWSIReader(sample_qptiff, post_proc="auto")
-    wsi2 = wsireader.TIFFWSIReader(sample_qptiff, post_proc=None)
+    wsi = tiff.TIFFWSIReader(sample_qptiff, post_proc="auto")
+    wsi2 = tiff.TIFFWSIReader(sample_qptiff, post_proc=None)
 
     region = wsi.read_rect(location=(0, 0), size=(50, 100))
     region2 = wsi2.read_rect(location=(0, 0), size=(50, 100))
@@ -128,7 +128,7 @@ def test_visualise_multi_channel(
 
 def test_tiff_post_proc_auto_is_multichannel(sample_qptiff: Path) -> None:
     """Test that post_proc='auto' yields MultichannelToRGB for multiplex images."""
-    r = wsireader.TIFFWSIReader(sample_qptiff, post_proc="auto")
+    r = tiff.TIFFWSIReader(sample_qptiff, post_proc="auto")
     assert isinstance(r.post_proc, postproc_defs.MultichannelToRGB)
 
 
@@ -166,8 +166,8 @@ def test_tiff_ome_channel_color_parsing_minimal_xml() -> None:
     root = ElementTree.fromstring(OME_MINI)
 
     # Private, but stable on the TIFF path:
-    parse_channels = wsireader.TIFFWSIReader._parse_channel_data  # type: ignore[attr-defined]
-    build_dict = wsireader.TIFFWSIReader._build_color_dict  # type: ignore[attr-defined]
+    parse_channels = tiff.TIFFWSIReader._parse_channel_data  # type: ignore[attr-defined]
+    build_dict = tiff.TIFFWSIReader._build_color_dict  # type: ignore[attr-defined]
 
     # Derive namespace from the root tag: "{uri}OME" -> uri
     if root.tag.startswith("{") and "}":
