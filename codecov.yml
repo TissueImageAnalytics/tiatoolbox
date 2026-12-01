@@ -1,0 +1,5 @@
+flags:
+  onnx:
+    paths:
+      - tiatoolbox/models/architecture/onnx_model.py
+    carryforward: true
