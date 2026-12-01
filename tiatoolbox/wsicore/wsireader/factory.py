@@ -22,7 +22,6 @@ if TYPE_CHECKING:  # pragma: no cover
 
     from .annotation_store import AnnotationStoreReader
     from .base import (
-        VirtualWSIReader,
         WSIReader,
     )
     from .dicom import DICOMWSIReader
@@ -31,6 +30,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from .openslide import OpenSlideWSIReader
     from .tiff import TIFFWSIReader
     from .types import WSIReaderExtraParams, WSIReaderParams
+    from .virtual import VirtualWSIReader
 
 
 def open_wsi(
@@ -41,7 +41,8 @@ def open_wsi(
     **kwargs: Unpack[WSIReaderExtraParams],
 ) -> WSIReader:
     """Open a WSIReader with an appropriate object."""
-    from .base import VirtualWSIReader, WSIReader  # noqa: PLC0415
+    from .base import WSIReader  # noqa: PLC0415
+    from .virtual import VirtualWSIReader  # noqa: PLC0415
 
     _validate_input(input_img)
 

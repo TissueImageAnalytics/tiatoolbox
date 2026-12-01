@@ -12,7 +12,7 @@ from defusedxml import ElementTree
 from tiatoolbox import utils
 from tiatoolbox.utils import postproc_defs
 from tiatoolbox.wsicore import wsireader
-from tiatoolbox.wsicore.wsireader import ngff, tiff
+from tiatoolbox.wsicore.wsireader import ngff, tiff, virtual
 
 
 def test_multichannel_basic_read() -> None:
@@ -28,7 +28,7 @@ def test_multichannel_basic_read() -> None:
 
     # By default, the VirtualWSIReader will detect "feature" mode for
     # non-RGB(A) shapes and will not apply the auto post-processing.
-    v_wsi = wsireader.VirtualWSIReader(img, info=meta)
+    v_wsi = virtual.VirtualWSIReader(img, info=meta)
     out = v_wsi.read_rect((0, 0), (16, 16))
     assert isinstance(out, np.ndarray)
     assert out.ndim == 3
@@ -78,7 +78,7 @@ def test_read_multi_channel(source_image: Path) -> None:
 
     new_img_size = new_img_array.shape[:2][::-1]
     meta = wsireader.WSIMeta(slide_dimensions=new_img_size, axes="YXS", mpp=(0.5, 0.5))
-    wsi = wsireader.VirtualWSIReader(new_img_array, info=meta)
+    wsi = virtual.VirtualWSIReader(new_img_array, info=meta)
 
     region = wsi.read_rect(
         location=(0, 0),
@@ -134,7 +134,7 @@ def test_tiff_post_proc_auto_is_multichannel(sample_qptiff: Path) -> None:
 
 def test_get_post_proc_variants() -> None:
     """Test different branches of get_post_proc method."""
-    reader = wsireader.VirtualWSIReader(np.zeros((10, 10, 3)))
+    reader = virtual.VirtualWSIReader(np.zeros((10, 10, 3)))
 
     assert callable(reader.get_post_proc(lambda x: x))
     assert reader.get_post_proc(None) is None

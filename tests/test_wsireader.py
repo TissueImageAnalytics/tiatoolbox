@@ -64,6 +64,7 @@ from tiatoolbox.wsicore.wsireader import (
     ngff,
     tiff,
     transformed,
+    virtual,
 )
 from tiatoolbox.wsicore.wsireader.detection import is_valid_zarr_fsspec
 from tiatoolbox.wsicore.wsireader.factory import (
@@ -1236,7 +1237,7 @@ def test_virtual_wsi_reader(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Test VirtualWSIReader."""
-    wsi = wsireader.VirtualWSIReader(Path(source_image))
+    wsi = virtual.VirtualWSIReader(Path(source_image))
     _ = wsi._info()
     assert "Unknown scale" in caplog.text
 
@@ -1255,12 +1256,12 @@ def test_virtual_wsi_reader(
 def test_virtual_wsi_reader_invalid_mode(source_image: Path) -> None:
     """Test creating a VritualWSIReader with an invalid mode."""
     with pytest.raises(ValueError, match="Invalid mode"):
-        wsireader.VirtualWSIReader(Path(source_image), mode="foo")
+        virtual.VirtualWSIReader(Path(source_image), mode="foo")
 
 
 def test_virtual_wsi_reader_read_bounds(source_image: Path) -> None:
     """Test VirtualWSIReader read bounds."""
-    wsi = wsireader.VirtualWSIReader(Path(source_image))
+    wsi = virtual.VirtualWSIReader(Path(source_image))
     img = wsi.read_bounds(bounds=(0, 0, 50, 100))
     assert img.shape == (100, 50, 3)
 
@@ -1279,7 +1280,7 @@ def test_virtual_wsi_reader_read_bounds(source_image: Path) -> None:
 
 def test_virtual_wsi_reader_read_rect(source_image: Path) -> None:
     """Test VirtualWSIReader read rect."""
-    wsi = wsireader.VirtualWSIReader(Path(source_image))
+    wsi = virtual.VirtualWSIReader(Path(source_image))
     info = wsi.info
 
     img = wsi.read_rect(location=(0, 0), size=(50, 100))
@@ -1312,7 +1313,7 @@ def test_virtual_wsi_reader_read_rect(source_image: Path) -> None:
     with pytest.raises(ValueError, match="level"):
         _ = wsi.read_rect(location=(0, 0), size=(50, 100), resolution=1, units="level")
 
-    wsi = wsireader.VirtualWSIReader(Path(source_image), info=info)
+    wsi = virtual.VirtualWSIReader(Path(source_image), info=info)
 
     assert info.as_dict() == wsi.info.as_dict()
 
@@ -1323,7 +1324,7 @@ def test_virtual_rgb_mode_postproc_then_composite(
     """Test that post-processing in VirtualWSIReader occurs before compositing."""
     # 3-channel input -> VirtualWSIReader.mode == "rgb"
     img = np.zeros((16, 16, 3), dtype=np.uint8)
-    v = wsireader.VirtualWSIReader(img, post_proc=None)
+    v = virtual.VirtualWSIReader(img, post_proc=None)
 
     calls = {"bg": 0, "alphas": [], "last": None}
 
@@ -1363,7 +1364,7 @@ def test_virtual_wsi_reader_read_bounds_virtual_baseline(source_image: Path) -> 
     img_size = np.array(img_array.shape[:2][::-1])
     double_size = tuple((img_size * 2).astype(int))
     meta = wsireader.WSIMeta(slide_dimensions=double_size, axes="YXS")
-    wsi = wsireader.VirtualWSIReader(image_path, info=meta)
+    wsi = virtual.VirtualWSIReader(image_path, info=meta)
     location = (0, 0)
     size = (50, 100)
     bounds = utils.transforms.locsize2bounds(location, size)
@@ -1389,7 +1390,7 @@ def test_virtual_wsi_reader_read_rect_virtual_baseline(source_image: Path) -> No
     img_size = np.array(img_array.shape[:2][::-1])
     double_size = tuple((img_size * 2).astype(int))
     meta = wsireader.WSIMeta(slide_dimensions=double_size, axes="YXS")
-    wsi = wsireader.VirtualWSIReader(Path(source_image), info=meta)
+    wsi = virtual.VirtualWSIReader(Path(source_image), info=meta)
     region = wsi.read_rect(location=(0, 0), size=(50, 100), pad_mode="reflect")
     target = cv2.resize(
         img_array[:50, :25, :],
@@ -1416,7 +1417,7 @@ def test_virtual_wsi_reader_read_rect_virtual_levels(source_image: Path) -> None
         level_downsamples=[1, 2, 4],
         axes="YXS",
     )
-    wsi = wsireader.VirtualWSIReader(Path(source_image), info=meta)
+    wsi = virtual.VirtualWSIReader(Path(source_image), info=meta)
     region = wsi.read_rect(location=(0, 0), size=(50, 100), resolution=1, units="level")
     target = img_array[:100, :50, :]
     assert np.abs(np.median(region.astype(int) - target.astype(int))) == 0
@@ -1444,7 +1445,7 @@ def test_virtual_wsi_reader_read_bounds_virtual_levels(source_image: Path) -> No
         level_downsamples=[1, 2, 4],
         axes="YXS",
     )
-    wsi = wsireader.VirtualWSIReader(Path(source_image), info=meta)
+    wsi = virtual.VirtualWSIReader(Path(source_image), info=meta)
     location = (0, 0)
     size = (50, 100)
     bounds = utils.transforms.locsize2bounds(location, size)
@@ -1487,7 +1488,7 @@ def test_virtual_wsi_reader_read_rect_virtual_levels_mpp(source_image: Path) -> 
         level_downsamples=[1, 2, 4],
         mpp=(0.25, 0.25),
     )
-    wsi = wsireader.VirtualWSIReader(Path(source_image), info=meta)
+    wsi = virtual.VirtualWSIReader(Path(source_image), info=meta)
     region = wsi.read_rect(location=(0, 0), size=(50, 100), resolution=0.5, units="mpp")
     target = img_array[:100, :50, :]
     assert np.abs(np.mean(region.astype(int) - target.astype(int))) < 1
@@ -1522,7 +1523,7 @@ def test_virtual_wsi_reader_read_bounds_virtual_levels_mpp(source_image: Path) -
         level_downsamples=[1, 2, 4],
         mpp=(0.25, 0.25),
     )
-    wsi = wsireader.VirtualWSIReader(Path(source_image), info=meta)
+    wsi = virtual.VirtualWSIReader(Path(source_image), info=meta)
     location = (0, 0)
     size = (50, 100)
     bounds = utils.transforms.locsize2bounds(location, size)
@@ -1665,17 +1666,17 @@ def test_wsireader_open(
     assert isinstance(wsi, (wsireader.OpenSlideWSIReader, wsireader.TIFFWSIReader))
 
     wsi = WSIReader.open(sample_regular_tif)
-    assert isinstance(wsi, wsireader.VirtualWSIReader)
+    assert isinstance(wsi, virtual.VirtualWSIReader)
 
     wsi = WSIReader.open(Path(source_image))
-    assert isinstance(wsi, wsireader.VirtualWSIReader)
+    assert isinstance(wsi, virtual.VirtualWSIReader)
 
     wsi = WSIReader.open(sample_qptiff)
     assert isinstance(wsi, wsireader.TIFFWSIReader)
 
     img = utils.misc.imread(str(Path(source_image)))
     wsi = WSIReader.open(input_img=img)
-    assert isinstance(wsi, wsireader.VirtualWSIReader)
+    assert isinstance(wsi, virtual.VirtualWSIReader)
 
     # test if WSIReader.open can accept a wsireader instance
     wsi_type = type(wsi)
@@ -3098,7 +3099,7 @@ def test_get_post_proc_variants() -> None:
 
 def test_post_proc_applied() -> None:
     """Test that post_proc is applied to image region."""
-    reader = wsireader.VirtualWSIReader(np.ones((100, 100, 3), dtype=np.uint8))
+    reader = virtual.VirtualWSIReader(np.ones((100, 100, 3), dtype=np.uint8))
     reader.post_proc = lambda x: x * 0
     region = reader.read_rect((0, 0), (50, 50))
     assert np.all(region == 0)
@@ -3128,7 +3129,7 @@ def test_post_proc_applied() -> None:
 
 def test_explicit_none_postproc(sample_svs: Path) -> None:
     """Test explicit None postproc."""
-    reader = wsireader.VirtualWSIReader(
+    reader = virtual.VirtualWSIReader(
         np.ones((100, 100, 3), dtype=np.uint8), post_proc=None
     )
     region = reader.read_bounds((0, 0, 50, 50))
@@ -3841,14 +3842,14 @@ def test_virtualwsireader_mode_detection_edge_cases() -> None:
     """Test VirtualWSIReader mode detection with various image types."""
     # Test with 2D image (should set mode to 'feature')
     img_2d = np.ones((100, 100), dtype=np.uint8)
-    with patch("tiatoolbox.wsicore.wsireader.base.logger") as mock_logger:
+    with patch("tiatoolbox.wsicore.wsireader.virtual.logger") as mock_logger:
         wsi = VirtualWSIReader(img_2d, mode="rgb")
         mock_logger.warning.assert_called()
         assert wsi.mode == "feature"
 
     # Test with 5-channel image (should set mode to 'feature')
     img_5ch = np.ones((100, 100, 5), dtype=np.uint8)
-    with patch("tiatoolbox.wsicore.wsireader.base.logger") as mock_logger:
+    with patch("tiatoolbox.wsicore.wsireader.virtual.logger") as mock_logger:
         wsi = VirtualWSIReader(img_5ch, mode="rgb")
         mock_logger.warning.assert_called()
         assert wsi.mode == "feature"
@@ -4309,7 +4310,7 @@ def test_canonical_shape_handles_cyx_and_syx() -> None:
 def test_virtual_read_rect_resolution_coord_space_roundtrip() -> None:
     """Test VirtualWSIReader read_rect with resolution coord_space."""
     img = np.arange(0, 32 * 32 * 4, dtype=np.uint8).reshape(32, 32, 4)
-    v = wsireader.VirtualWSIReader(img)
+    v = virtual.VirtualWSIReader(img)
     r1 = v.read_rect((0, 0), (8, 8), coord_space="resolution")
     r2 = v.read_bounds((0, 0, 8, 8))
     assert np.array_equal(r1, r2)
