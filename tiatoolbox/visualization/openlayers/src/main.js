@@ -4,6 +4,7 @@ import "./style.css";
 
 import { defaults as defaultControls } from "ol/control/defaults.js";
 import GeoJSON from "ol/format/GeoJSON.js";
+import LayerGroup from "ol/layer/Group.js";
 import TileLayer from "ol/layer/Tile.js";
 import VectorLayer from "ol/layer/Vector.js";
 import OlMap from "ol/Map.js";
@@ -74,6 +75,7 @@ import {
     createFilesPanelController,
 } from "./panels/files.js";
 import {
+    createComparisonOverlays,
     createLayersPanelController,
 } from "./panels/layers.js";
 import {
@@ -725,16 +727,15 @@ const layersPanelController =
         toggle: layerEditorToggle,
         list: layerEditorList,
 
-        getSlideLayer: () => slideLayer,
+        getSlideLayer: () => overlayPane === "right" ? rightBaseLayer : slideLayer,
 
         getCurrentSlidePath: () =>
             currentSlidePath,
 
-        getOverlayLayers: () =>
-            overlayLayers,
+        getOverlayLayers: getPaneOverlays,
+        getLayerLabel: (key) => overlayPane === "right" ? getFileStem(key) : key,
 
-        onRemoveLayer: (layerId) =>
-            removeOverlay(layerId),
+        onRemoveLayer: removePaneOverlay,
 
         onOpen() {
             filesPanelController.setOpen(false);
@@ -748,6 +749,13 @@ let slideVersion = Date.now();
 let overlayVersion = Date.now();
 let currentSlideInfo = null;
 let closeLinkedComparison = null;
+let overlayPane = "left";
+let rightBaseLayer = null;
+const rightOverlays = createComparisonOverlays({
+    load: loadRightOverlay,
+    remove: removeTileServerOverlay,
+});
+const rightOverlayGroup = new LayerGroup({ layers: rightOverlays.collection });
 let currentSlidePath = null;
 const overlayLayers = {};
 const overlayPaths = new Map();
@@ -2312,21 +2320,18 @@ const filesPanelController =
             currentSlideInfo !== null,
 
         hasOverlays: () =>
-            Object.keys(
-                overlayLayers,
-            ).length > 0,
+            Object.keys(getPaneOverlays()).length > 0,
 
         onSlideSelected: (filePath) =>
             switchSlide(filePath),
 
-        onOverlaySelected: (filePath) =>
-            loadOverlay(filePath),
+        onOverlaySelected: loadPaneOverlay,
+        onOverlayPaneSelected: setOverlayPane,
 
         onClearSlide: () =>
             removeSlide(),
 
-        onClearOverlays: () =>
-            clearOverlays(),
+        onClearOverlays: clearPaneOverlays,
 
         onToggleComparison: toggleSlideComparison,
 
@@ -3819,6 +3824,7 @@ map.on("singleclick", async (event) => {
 });
 
 function clearOverlayLayers() {
+    rightOverlays.reset();
     for (const overlayLayer of Object.values(overlayLayers)) {
         overlayLayer.setSource(null);
         map.removeLayer(overlayLayer);
@@ -4093,6 +4099,112 @@ async function switchSlide(slidePath) {
 
 layersPanelController.render();
 
+function createOverlaySource(layerName, slide) {
+    return new Zoomify({
+        url:
+            `/tileserver/layer/${encodeURIComponent(layerName)}/` +
+            `${sessionId}/zoomify/` +
+            `{TileGroup}/{z}-{x}-{y}@1x.jpg?v=${overlayVersion}`,
+        size: slide.slide_dimensions,
+        crossOrigin: "anonymous",
+        zDirection: -1,
+    });
+}
+
+function getPaneOverlays() {
+    return overlayPane === "right" ? rightOverlays.layers() : overlayLayers;
+}
+
+function setOverlayPane(pane) {
+    const nextPane = rightBaseLayer !== null && pane === "right" ? "right" : "left";
+    if (nextPane === overlayPane && viewerApp.dataset.overlayPane === nextPane && rightBaseLayer !== null) {
+        return;
+    }
+    overlayPane = nextPane;
+    if (rightBaseLayer === null) {
+        delete viewerApp.dataset.overlayPane;
+    } else {
+        viewerApp.dataset.overlayPane = overlayPane;
+    }
+    filesPanelController.setOverlayPane(overlayPane);
+    filesPanelController.updateActionState();
+    layersPanelController.render();
+}
+
+async function loadRightOverlay(path, id) {
+    if (/\.(mha|npy)$/i.test(path)) {
+        throw new Error("Choose an image or annotation overlay for the right pane.");
+    }
+
+    const slide = currentSlideInfo;
+    const result = await loadTileServerOverlay(path, id);
+    try {
+        if (Array.isArray(result)) {
+            const colours = new Map();
+            await assignAnnotationColours(
+                colours,
+                [...new Set(result)],
+                (types) => getTileServerAnnotationColors(types, getAnnotationPaletteRequest()),
+                { ...configuredColourDict, ...configuredLayerColourDicts[getFileStem(path)] },
+            );
+            await setTileServerAnnotationColors(colours, id);
+        }
+
+        return new TileLayer({
+            title: getFileStem(path),
+            opacity: 0.75,
+            source: createOverlaySource(id, slide),
+        });
+    } catch (error) {
+        // Release a server layer whose display setup failed.
+        await removeTileServerOverlay(id, { allowMissing: true });
+        throw error;
+    }
+}
+
+async function loadPaneOverlay(path) {
+    if (overlayPane === "left") {
+        return loadOverlay(path);
+    }
+    loadingIndicatorController.begin();
+    try {
+        await rightOverlays.add(path);
+        layersPanelController.render();
+        filesPanelController.updateActionState();
+    } finally {
+        loadingIndicatorController.end();
+    }
+}
+
+async function removePaneOverlay(key) {
+    if (overlayPane === "left") {
+        return removeOverlay(key);
+    }
+    await rightOverlays.remove(key);
+    layersPanelController.render();
+    filesPanelController.updateActionState();
+}
+
+async function clearPaneOverlays() {
+    if (rightBaseLayer === null && Object.keys(rightOverlays.layers()).length === 0) {
+        return clearOverlays();
+    }
+    const right = overlayPane === "right";
+    const keys = Object.keys(getPaneOverlays());
+    try {
+        for (const key of keys) {
+            if (right) {
+                await rightOverlays.remove(key);
+            } else {
+                await removeOverlay(key);
+            }
+        }
+    } finally {
+        layersPanelController.render();
+        filesPanelController.updateActionState();
+    }
+}
+
 function showLinkedComparison(layer) {
     closeLinkedComparison?.();
 
@@ -4102,14 +4214,32 @@ function showLinkedComparison(layer) {
     viewerApp.classList.add("dual-view-active");
     map.updateSize();
 
+    const base = new TileLayer({ source: layer.getSource() });
+    const sameSlide = layer === slideLayer;
+    rightBaseLayer = sameSlide ? base : null;
+
     const comparisonMap = new OlMap({
         target: comparisonTarget,
-        layers: [new TileLayer({ source: layer.getSource() })],
+        layers: sameSlide ? [base, rightOverlayGroup] : [base],
         view: map.getView(),
         controls: [],
     });
 
+    const selectLeft = () => setOverlayPane("left");
+    const selectRight = () => setOverlayPane("right");
+
+    if (sameSlide) {
+        mapElement.addEventListener("pointerdown", selectLeft);
+        comparisonTarget.addEventListener("pointerdown", selectRight);
+        setOverlayPane("left");
+    }
+
     function close() {
+        mapElement.removeEventListener("pointerdown", selectLeft);
+        comparisonTarget.removeEventListener("pointerdown", selectRight);
+        comparisonMap.removeLayer(rightOverlayGroup);
+        rightBaseLayer = null;
+        setOverlayPane("left");
         layer.un("change:source", close);
         comparisonMap.dispose();
         comparisonTarget.hidden = true;
@@ -4121,7 +4251,7 @@ function showLinkedComparison(layer) {
 
     closeLinkedComparison = close;
     layer.on("change:source", close);
-    filesPanelController.setComparisonOpen(true);
+    filesPanelController.setComparisonOpen(true, sameSlide);
 }
 
 function showCurrentSlideComparison() {
@@ -4328,15 +4458,7 @@ async function loadOverlayImpl(overlayPath, movingLayer = null) {
 
     overlayPaths.set(layerName, overlayPath);
 
-    const source = new Zoomify({
-        url:
-            `/tileserver/layer/${encodeURIComponent(layerName)}/` +
-            `${sessionId}/zoomify/` +
-            `{TileGroup}/{z}-{x}-{y}@1x.jpg?v=${overlayVersion}`,
-        size: currentSlideInfo.slide_dimensions,
-        crossOrigin: "anonymous",
-        zDirection: -1,
-    });
+    const source = createOverlaySource(layerName, currentSlideInfo);
 
     if (overlayLayers[layerName] !== undefined) {
         // Replace an existing layer with the same filename stem.

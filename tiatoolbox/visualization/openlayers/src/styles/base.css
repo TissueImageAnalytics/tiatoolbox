@@ -70,3 +70,17 @@ body {
     position: absolute;
     inset: 0 0 0 50%;
 }
+
+.viewer-app[data-overlay-pane] > #map {
+    position: relative;
+}
+
+.viewer-app[data-overlay-pane="left"] > #map::after,
+.viewer-app[data-overlay-pane="right"] > #comparison-map::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 2px solid Highlight;
+    pointer-events: none;
+    z-index: 1;
+}

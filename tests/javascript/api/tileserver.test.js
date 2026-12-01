@@ -424,6 +424,12 @@ describe("removeOverlay", () => {
         );
     });
 
+    it("allows a missing layer only during explicit cleanup", async () => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 404 }));
+        await expect(removeOverlay("old", { allowMissing: true })).resolves.toBeUndefined();
+        await expect(removeOverlay("old")).rejects.toThrow("Failed to remove overlay");
+    });
+
     it("throws when an overlay cannot be removed", async () => {
         // Test error handling when an overlay cannot be removed.
         vi.stubGlobal(

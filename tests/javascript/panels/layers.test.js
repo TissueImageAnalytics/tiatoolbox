@@ -7,6 +7,7 @@ import {
 } from "vitest";
 
 import {
+    createComparisonOverlays,
     createLayersPanelController,
 } from "../../../tiatoolbox/visualization/openlayers/src/panels/layers.js";
 
@@ -736,5 +737,65 @@ describe("panel state", () => {
         expect(
             onOpen,
         ).toHaveBeenCalledOnce();
+    });
+});
+
+describe("right comparison overlays", () => {
+    function createStore() {
+        const load = vi.fn(async () => createLayer());
+        const remove = vi.fn().mockResolvedValue(undefined);
+        const store = createComparisonOverlays({ load, remove });
+        return { collection: store.collection, load, remove, store };
+    }
+
+    it("keeps files with the same stem distinct and reuses a previously loaded path", async () => {
+        const { store, load, collection } = createStore();
+        await Promise.all([store.add("a/tissue.db"), store.add("a/tissue.db")]);
+        await store.add("b/tissue.db");
+        expect(load).toHaveBeenCalledTimes(2);
+        expect(load.mock.calls[0][1]).not.toBe(load.mock.calls[1][1]);
+        const first = store.layers()["a/tissue.db"];
+        const second = store.layers()["b/tissue.db"];
+        first.setVisible(false);
+        first.setOpacity(0.2);
+        expect(second.getVisible()).toBe(true);
+        expect(second.getOpacity()).toBe(1);
+        expect(second.getZIndex()).toBeGreaterThan(first.getZIndex());
+        await store.add("a/tissue.db");
+        expect(first.getVisible()).toBe(true);
+        expect(collection.getLength()).toBe(2);
+    });
+
+    it("keeps the layer after a failed removal and releases only its own server ID", async () => {
+        const { store, remove, load, collection } = createStore();
+        await store.add("mask.png");
+        remove.mockRejectedValueOnce(new Error("offline"));
+        await expect(store.remove("mask.png")).rejects.toThrow("offline");
+        expect(collection.getLength()).toBe(1);
+        await store.remove("mask.png");
+        expect(remove).toHaveBeenLastCalledWith(load.mock.calls[0][1]);
+        expect(collection.getLength()).toBe(0);
+        expect(store.layers()).toEqual({});
+    });
+
+    it("discards a late load after the slide changes and releases its server layer", async () => {
+        const { store, load, remove, collection } = createStore();
+        let finish;
+        load.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+        const pending = store.add("old.db");
+        store.reset();
+        finish(createLayer());
+        await pending;
+        expect(collection.getLength()).toBe(0);
+        expect(remove).toHaveBeenCalledWith(load.mock.calls[0][1], { allowMissing: true });
+    });
+
+    it("allows a failed load to be retried", async () => {
+        const { store, load } = createStore();
+        load.mockRejectedValueOnce(new Error("missing image"));
+        await expect(store.add("mask.png")).rejects.toThrow("missing image");
+        expect(store.layers()).toEqual({});
+        await store.add("mask.png");
+        expect(store.layers()["mask.png"]).toBeDefined();
     });
 });

@@ -17,6 +17,7 @@ function createFilesPanelController({
     onClearSlide,
     onClearOverlays,
     onToggleComparison,
+    onOverlayPaneSelected,
     onOpen,
 }) {
     const fileSelectors =
@@ -31,8 +32,20 @@ function createFilesPanelController({
     const overlaySelect =
         createFileSelect("Load overlay");
 
+    const paneLabel = document.createElement("label");
+    paneLabel.className = "overlay-pane-selector";
+    paneLabel.hidden = true;
+    paneLabel.append("Load overlay on ");
+    const paneSelect = document.createElement("select");
+    for (const [value, label] of [["left", "Left"], ["right", "Right"]]) {
+        paneSelect.add(new Option(label, value));
+    }
+    paneSelect.addEventListener("change", () => onOverlayPaneSelected(paneSelect.value));
+    paneLabel.append(paneSelect);
+
     fileSelectors.append(
         slideSelect,
+        paneLabel,
         overlaySelect,
     );
 
@@ -140,6 +153,12 @@ function createFilesPanelController({
     }
 
     function getMatchingOverlays(slidePath) {
+        if (!paneLabel.hidden) {
+            return configuredOverlays.files.filter(
+                (file) => !/\.(mha|npy|json)$/i.test(file.name),
+            );
+        }
+
         const slideStem =
             getFileStem(slidePath);
 
@@ -201,10 +220,13 @@ function createFilesPanelController({
         slideSelect.value = filePath;
     }
 
+    let loading = false;
+
     function updateActionState() {
         const slideLoaded = hasSlide();
 
-        compareButton.disabled = !slideLoaded;
+        compareButton.disabled = loading || !slideLoaded;
+        paneSelect.disabled = loading || !slideLoaded;
 
         const overlaysLoaded =
             hasOverlays();
@@ -219,31 +241,23 @@ function createFilesPanelController({
             ).length > 0;
 
         clearSlideButton.disabled =
-            !slideLoaded;
+            loading || !slideLoaded;
 
         clearOverlaysButton.disabled =
-            !slideLoaded ||
+            loading || !slideLoaded ||
             !overlaysLoaded;
 
         slideSelect.disabled =
-            configuredSlides.files.length === 0;
+            loading || configuredSlides.files.length === 0;
 
         overlaySelect.disabled =
-            !slideLoaded ||
+            loading || !slideLoaded ||
             !hasMatchingOverlays;
     }
 
     function setBusy(busy) {
-        if (!busy) {
-            updateActionState();
-            return;
-        }
-
-        slideSelect.disabled = true;
-        compareButton.disabled = true;
-        overlaySelect.disabled = true;
-        clearSlideButton.disabled = true;
-        clearOverlaysButton.disabled = true;
+        loading = busy;
+        updateActionState();
     }
 
     slideSelect.addEventListener(
@@ -361,7 +375,14 @@ function createFilesPanelController({
     updateActionState();
 
     return {
-        setComparisonOpen(open) {
+        setOverlayPane(pane) {
+            paneSelect.value = pane;
+        },
+
+        setComparisonOpen(open, sameSlide = false) {
+            paneLabel.hidden = !sameSlide;
+            updateOverlaySelect();
+            updateActionState();
             compareButton.textContent = open
                 ? "Close comparison"
                 : "Compare current slide";

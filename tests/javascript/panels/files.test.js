@@ -96,6 +96,7 @@ function createHarness({
     onClearSlide,
     onClearOverlays,
     onToggleComparison = vi.fn(),
+    onOverlayPaneSelected = vi.fn(),
     onOpen,
 } = {}) {
     const state =
@@ -176,6 +177,7 @@ function createHarness({
             onClearOverlays:
                 clearOverlays,
             onToggleComparison,
+            onOverlayPaneSelected,
             onOpen: open,
         });
 
@@ -467,6 +469,23 @@ describe("controller state", () => {
 
         controller.setComparisonOpen(false);
         expect(button.textContent).toBe("Compare current slide");
+    });
+
+    it("offers a pane target only for comparison of the same slide", () => {
+        const onOverlayPaneSelected = vi.fn();
+        const { container, controller } = createHarness({ onOverlayPaneSelected });
+        const label = container.querySelector(".overlay-pane-selector");
+        const select = label.querySelector("select");
+        expect(label.hidden).toBe(true);
+        controller.setComparisonOpen(true, true);
+        expect(label.hidden).toBe(false);
+        select.value = "right";
+        select.dispatchEvent(new Event("change"));
+        expect(onOverlayPaneSelected).toHaveBeenCalledWith("right");
+        controller.setOverlayPane("left");
+        expect(select.value).toBe("left");
+        controller.setComparisonOpen(true, false);
+        expect(label.hidden).toBe(true);
     });
 
     it("updates the clear action state", () => {

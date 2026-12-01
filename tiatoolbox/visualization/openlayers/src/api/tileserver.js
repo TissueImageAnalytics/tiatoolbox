@@ -113,7 +113,7 @@ async function loadOverlay(overlayPath, layerName, movingLayer = null) {
     return response.json();
 }
 
-async function removeOverlay(layerName) {
+async function removeOverlay(layerName, { allowMissing = false } = {}) {
     const response = await fetch(
         `/tileserver/overlay/${encodeURIComponent(layerName)}`,
         {
@@ -121,7 +121,7 @@ async function removeOverlay(layerName) {
         },
     );
 
-    if (!response.ok) {
+    if (!response.ok && !(allowMissing && response.status === 404)) {
         throw new Error(`Failed to remove overlay: ${layerName}`);
     }
 }

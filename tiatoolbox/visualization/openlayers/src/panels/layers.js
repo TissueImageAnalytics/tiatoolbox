@@ -1,3 +1,4 @@
+import Collection from "ol/Collection.js";
 import { getFileStem } from "../utils/paths.js";
 
 // Manage layer visibility, opacity, ordering, removal and panel state.
@@ -8,6 +9,7 @@ function createLayersPanelController({
     getSlideLayer,
     getCurrentSlidePath,
     getOverlayLayers,
+    getLayerLabel = (name) => name,
     onRemoveLayer,
     onOpen,
 }) {
@@ -39,7 +41,7 @@ function createLayersPanelController({
         )
             .map(([layerName, layer]) => ({
                 id: layerName,
-                name: layerName,
+                name: getLayerLabel(layerName),
                 layer,
             }))
             .sort(
@@ -338,4 +340,95 @@ function createLayersPanelController({
     };
 }
 
-export { createLayersPanelController };
+// Holds the right pane's ordinary overlays for the current fixed slide.
+function createComparisonOverlays({ load, remove }) {
+    const collection = new Collection();
+    const entries = new Map();
+
+    async function add(path) {
+        const existing = entries.get(path);
+        if (existing !== undefined) {
+            if (existing.removing) {
+                await existing.removing;
+                return add(path);
+            }
+            await existing.ready;
+            existing.layer?.setVisible(true);
+            return;
+        }
+
+        // TileServer uses these keys for both tile URLs and per-layer renderers.
+        const id = "right-" + crypto.getRandomValues(new Uint32Array(4)).join("-");
+        const entry = { id, layer: null, ready: null, removing: null };
+        entries.set(path, entry);
+
+        entry.ready = (async () => {
+            const layer = await load(path, id);
+            if (entries.get(path) !== entry) {
+                // The session may already have discarded this layer on slide change.
+                await remove(id, { allowMissing: true });
+                return;
+            }
+            const highest = collection.getArray().reduce(
+                (index, item) => Math.max(index, item.getZIndex() ?? 0),
+                0,
+            );
+            layer.setZIndex(highest + 1);
+            entry.layer = layer;
+            collection.push(layer);
+        })();
+
+        try {
+            await entry.ready;
+        } catch (error) {
+            if (entries.get(path) === entry) {
+                entries.delete(path);
+            }
+            throw error;
+        }
+    }
+
+    async function removePath(path) {
+        const entry = entries.get(path);
+        if (entry === undefined) {
+            return;
+        }
+
+        if (!entry.removing) {
+            entry.removing = (async () => {
+                await entry.ready;
+                if (entries.get(path) !== entry) {
+                    return;
+                }
+                await remove(entry.id);
+                if (entries.get(path) === entry) {
+                    collection.remove(entry.layer);
+                    entries.delete(path);
+                }
+            })();
+        }
+        try {
+            await entry.removing;
+        } finally {
+            entry.removing = null;
+        }
+    }
+
+    return {
+        collection,
+        add,
+        remove: removePath,
+        layers() {
+            return Object.fromEntries(
+                [...entries].filter(([, entry]) => entry.layer !== null)
+                    .map(([path, entry]) => [path, entry.layer]),
+            );
+        },
+        reset() {
+            entries.clear();
+            collection.clear();
+        },
+    };
+}
+
+export { createComparisonOverlays, createLayersPanelController };
