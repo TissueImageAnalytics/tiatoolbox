@@ -14,6 +14,7 @@ from tiatoolbox.wsicore.wsimeta import WSIMeta
 from .base import WSIReader
 
 if TYPE_CHECKING:  # pragma: no cover
+    from collections.abc import Sequence
     from numbers import Number
     from pathlib import Path
 
@@ -542,9 +543,9 @@ class JP2WSIReader(WSIReader):
         """
         jp2 = self.glymur_jp2
         boxes = self._get_jp2_boxes(jp2)
-        objective_power = None
+        objective_power: float | None = None
         vendor = None
-        mpp = None
+        mpp: float | Sequence[float] | np.ndarray | None = None
         # Check capture resolution box
         if "cres" in boxes:
             # Get the resolution in pixels per meter
@@ -566,7 +567,7 @@ class JP2WSIReader(WSIReader):
                     flags=re.IGNORECASE,
                 )
                 if matches is not None:
-                    objective_power = int(matches[1])
+                    objective_power = float(matches[1])
                 if "Omnyx" in description.text:
                     vendor = "Omnyx"
                 if "Aperio" in description.text:
@@ -612,7 +613,7 @@ class JP2WSIReader(WSIReader):
         ]
 
         return WSIMeta(
-            file_path=self.input_path,
+            file_path=self.meta_file_path,
             axes="YXS",
             objective_power=objective_power,
             slide_dimensions=slide_dimensions,
