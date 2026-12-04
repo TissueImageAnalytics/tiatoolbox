@@ -17,7 +17,7 @@ from tiatoolbox.wsicore.wsimeta import WSIMeta
 from .base import WSIReader
 
 if TYPE_CHECKING:  # pragma: no cover
-    from tiatoolbox.type_hints import IntBounds, IntPair, Resolution, Units
+    from tiatoolbox.type_hints import IntBounds, IntPair, Resolution, Units, WSIPostProc
 
     from .types import WSIReaderParams
 
@@ -62,10 +62,11 @@ class AnnotationStoreReader(WSIReader):
         renderer: AnnotationRenderer | None = None,
         base_wsi: WSIReader | str | None = None,
         alpha: float = 1.0,
+        post_proc: WSIPostProc = None,
         **kwargs: Unpack[WSIReaderParams],
     ) -> None:
         """Initialize :class:`AnnotationStoreReader`."""
-        super().__init__(store, **kwargs)
+        super().__init__(store, post_proc=post_proc, **kwargs)
         self.store = (
             SQLiteStore(Path(store)) if isinstance(store, (str, Path)) else store
         )
@@ -559,7 +560,12 @@ class AnnotationStoreReader(WSIReader):
 
         im_region = self.renderer.render_annotations(
             self.store,
-            bounds_at_baseline,
+            (
+                float(bounds_at_baseline[0]),
+                float(bounds_at_baseline[1]),
+                float(bounds_at_baseline[2]),
+                float(bounds_at_baseline[3]),
+            ),
             self.info.level_downsamples[read_level],
         )
 
