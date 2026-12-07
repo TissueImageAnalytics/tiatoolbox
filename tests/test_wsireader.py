@@ -3617,6 +3617,13 @@ def test_wsireader_find_tile_params_edge_cases(sample_svs: Path) -> None:
     with pytest.raises(ValueError, match="integer multiple"):
         wsi._find_tile_params(3.7)
 
+    # Missing objective power cannot determine tile parameters
+    _info = deepcopy(wsi.info)
+    _info.objective_power = None
+    wsi._m_info = _info
+    with pytest.raises(ValueError, match="without objective power"):
+        wsi._find_tile_params(5)
+
 
 def test_wsireader_check_unit_conversion_integrity_edge_cases() -> None:
     """Test _check_unit_conversion_integrity with various inputs."""
@@ -4086,6 +4093,16 @@ def test_wsireader_save_tiles_edge_cases(
     # Check that PNG files were created
     output_dir = track_tmp_path / "test_png_tiles" / wsi.input_path.name
     assert any(f.suffix == ".png" for f in output_dir.iterdir())
+
+    # Array-backed virtual readers have no file path
+    virtual_wsi = VirtualWSIReader(np.ones((8, 8, 3), dtype=np.uint8))
+    with pytest.raises(ValueError, match="without a file path input"):
+        virtual_wsi.save_tiles(
+            output_dir=str(track_tmp_path / "test_virtual_tiles"),
+            tile_objective_value=5,
+            tile_read_size=(4, 4),
+            verbose=False,
+        )
 
 
 def test_wsireader_tissue_mask_edge_cases(sample_svs: Path) -> None:
