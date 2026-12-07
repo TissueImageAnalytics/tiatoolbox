@@ -310,11 +310,10 @@ class WSIReader:
         elif is_url(path_or_url=input_img):
             self.input_path = str(input_img)
         else:
-            path = Path(input_img)
-            if not path.exists():
-                msg = f"Input path does not exist: {path}"
+            self.input_path = Path(input_img)
+            if not self.input_path.exists():
+                msg = f"Input path does not exist: {self.input_path}"
                 raise FileNotFoundError(msg)
-            self.input_path = path
         self._m_info: WSIMeta | None = None
 
         mpp = kwargs.get("mpp")
@@ -873,7 +872,12 @@ class WSIReader:
                 res_val = _resolution_as_float(input_res)
                 output_dict["mpp"] = np.array([res_val, res_val])
             # Integrity check ensures baseline_mpp is present for mpp input.
-            assert baseline_mpp is not None
+            if baseline_mpp is None:
+                msg = (
+                    "Missing 'mpp': `input_unit` has been set to 'mpp' while "
+                    "there is no information about 'mpp' in WSI meta data."
+                )
+                raise ValueError(msg)
             baseline_mpp_arr = np.asarray(baseline_mpp, dtype=float)
             mpp_arr = np.asarray(output_dict["mpp"], dtype=float)
             baseline_scale = float(baseline_mpp_arr[0] / mpp_arr[0])
@@ -885,7 +889,13 @@ class WSIReader:
             return output_dict
         if input_unit == "power":
             # Integrity check ensures baseline_power is present for power input.
-            assert baseline_power is not None
+            if baseline_power is None:
+                msg = (
+                    "Missing 'objective_power': `input_unit` has been set to 'power' "
+                    "while there is no information about 'objective_power' "
+                    "in WSI meta data."
+                )
+                raise ValueError(msg)
             output_dict["baseline"] = _resolution_as_float(
                 input_res,
             ) / _resolution_as_float(baseline_power)
