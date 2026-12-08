@@ -1327,7 +1327,7 @@ efficientunet-tissue_mask:
             ignore_index: 0
 
 segformerb5_distilled_PUMA_1:
-    hf_repo_id: TIACentre/Virchow2_Distilled_Segmentation_Models
+    hf_repo_id: TIACentre/TIACentre/STAR_Segmentation_Models
     catalog:
         description: >
             Segments an H&E image into Tumour, Stroma, Necrosis, Blood Vessels, Epidermis in Melanoma.
@@ -1362,7 +1362,7 @@ segformerb5_distilled_PUMA_1:
             ignore_index: 0
 
 segformerb5_distilled_PUMA_2:
-    hf_repo_id: TIACentre/Virchow2_Distilled_Segmentation_Models
+    hf_repo_id: TIACentre/TIACentre/STAR_Segmentation_Models
     catalog:
         description: >
             Segments an H&E image into Tumour, Stroma, Necrosis, Blood Vessels, Epidermis in Melanoma.
@@ -1398,7 +1398,7 @@ segformerb5_distilled_PUMA_2:
             ignore_index: 0
 
 segformerb5_distilled_PUMA_5:
-    hf_repo_id: TIACentre/Virchow2_Distilled_Segmentation_Models
+    hf_repo_id: TIACentre/TIACentre/STAR_Segmentation_Models
     catalog:
         description: >
             Segments an H&E image into Tumour, Stroma, Necrosis, Blood Vessels, Epidermis in Melanoma.
@@ -1434,7 +1434,7 @@ segformerb5_distilled_PUMA_5:
             ignore_index: 0
 
 segformerb5_distilled_IGNITE_1:
-    hf_repo_id: TIACentre/Virchow2_Distilled_Segmentation_Models
+    hf_repo_id: TIACentre/TIACentre/STAR_Segmentation_Models
     catalog:
         description: >
             Segments an H&E image into Tumour, Stroma, Necrosis, Macrophages, Rest in non-small cell lung cancer and its metastatic sites.
@@ -1475,7 +1475,7 @@ segformerb5_distilled_IGNITE_1:
             ignore_index: 0
 
 segformerb5_distilled_BEETLE_1:
-    hf_repo_id: TIACentre/Virchow2_Distilled_Segmentation_Models
+    hf_repo_id: TIACentre/TIACentre/STAR_Segmentation_Models
     catalog:
         description: >
             Segments an H&E image into Invasive epithelium, Non-invasive epithelium, Necrosis in breast cancer images.
