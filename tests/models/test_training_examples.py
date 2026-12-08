@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import pickle
 from contextlib import closing
+from importlib import import_module
+from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -107,6 +109,52 @@ def test_tissue_example_preserves_holes_and_closes_store(tmp_path: Path) -> None
     assert target[16, 16] == 1
 
 
+def test_pannuke_conversion_preserves_instances_and_empty_patches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The notebook's store filter reconstructs a multipart nucleus with a hole."""
+    arrow = pytest.importorskip("pyarrow")
+    parquet = pytest.importorskip("pyarrow.parquet")
+    monkeypatch.syspath_prepend(
+        Path(__file__).parents[2] / "examples/training-pipelines"
+    )
+    convert = import_module("convert_pannuke").convert_pannuke
+
+    def png(array: np.ndarray) -> dict[str, bytes]:
+        buf = BytesIO()
+        Image.fromarray(array).save(buf, format="PNG")
+        return {"bytes": buf.getvalue()}
+
+    patch = png(np.zeros((16, 16, 3), dtype=np.uint8))
+    mask = np.zeros((16, 16), dtype=bool)
+    mask[:8, 2:12] = True
+    mask[2:5, 5:8] = False
+    mask[15, 15] = True
+    rows = [
+        {"image": patch, "instances": [png(mask)], "categories": [1]},
+        {"image": patch, "instances": [], "categories": []},
+    ]
+    features = {"categories": {"feature": {"names": ["Neoplastic", "Inflammatory"]}}}
+    table = arrow.Table.from_pylist(rows).replace_schema_metadata(
+        {"huggingface": json.dumps({"info": {"features": features}})}
+    )
+    fold = tmp_path / "fold2.parquet"
+    parquet.write_table(table, fold)
+    images, stores = convert(fold, tmp_path)
+    assert convert(fold, tmp_path) == (images, stores)
+    for index in range(2):
+        assert (images / f"{index:05d}.png").read_bytes() == patch["bytes"]
+    with closing(SQLiteStore(stores / "00000.db")) as store:
+        assert len(store) == 1
+        target = training.MaskTargetBuilder(where='props["class"] == "Inflammatory"')
+        actual = target.create_target(
+            store=store, patch_bounds=(0, 0, 16, 16), output_shape=mask.shape
+        )
+        np.testing.assert_array_equal(actual, mask)
+    with closing(SQLiteStore(stores / "00001.db")) as store:
+        assert len(store) == 0
+
+
 @pytest.mark.parametrize("num_samples", [2, 10, 2001])
 def test_kongnet_example_splits_every_pair(
     monkeypatch: pytest.MonkeyPatch, num_samples: int
@@ -152,9 +200,17 @@ def test_kongnet_example_heads_read_the_builder_targets(
     _run_recipe(_cell_source(3, "StructuredDenseTask("), namespace)
     heads = namespace["task"].heads
     assert [head.name for head in heads] == list(namespace["target_builder"].builders)
-    assert [head.channel_slice for head in heads] == [
-        slice(start, start + 3) for start in range(0, 18, 3)
+    assert [head.name for head in heads] == [
+        "neoplastic",
+        "inflammatory",
+        "connective",
+        "dead",
+        "epithelial",
     ]
+    assert [head.channel_slice for head in heads] == [
+        slice(start, start + 3) for start in range(0, 15, 3)
+    ]
+    assert namespace["model_kwargs"]["target_channels"] == [2, 5, 8, 11, 14]
 
 
 def test_kongnet_example_augmentation_replays_seeds_in_workers() -> None:

@@ -26,8 +26,8 @@ Three example notebooks walk through complete runs:
   whole-slide inference.
 - :doc:`_notebooks/jnb/training-pipelines/02-training-slide-annotation-segmentation`: tissue
   segmentation trained directly from whole-slide images and annotation stores.
-- :doc:`_notebooks/jnb/training-pipelines/03-training-kongnet-conic`: a multi-head KongNet nucleus
-  model trained on CoNIC patches with ``StructuredDenseTask``.
+- :doc:`_notebooks/jnb/training-pipelines/03-training-kongnet-pannuke`: a multi-head KongNet nucleus
+  model trained on PanNuke patches with ``StructuredDenseTask``.
 
 Quick start
 -----------
