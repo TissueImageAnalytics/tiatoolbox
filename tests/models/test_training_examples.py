@@ -5,10 +5,9 @@ from __future__ import annotations
 import json
 import pickle
 from contextlib import closing
-from importlib import import_module
-from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
+from zipfile import ZipFile
 
 import cv2
 import numpy as np
@@ -22,7 +21,7 @@ from tiatoolbox.annotation import SQLiteStore
 from tiatoolbox.models import training
 from tiatoolbox.models.architecture.kongnet import KongNet
 from tiatoolbox.models.dataset import predefined_preproc_func
-from tiatoolbox.utils.misc import process_contours
+from tiatoolbox.utils.misc import download_data, process_contours
 
 
 def _cell_source(number: int, marker: str) -> str:
@@ -109,50 +108,21 @@ def test_tissue_example_preserves_holes_and_closes_store(tmp_path: Path) -> None
     assert target[16, 16] == 1
 
 
-def test_pannuke_conversion_preserves_instances_and_empty_patches(
+def test_kongnet_example_uses_prepared_pannuke_archive(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The notebook's store filter reconstructs a multipart nucleus with a hole."""
-    arrow = pytest.importorskip("pyarrow")
-    parquet = pytest.importorskip("pyarrow.parquet")
-    monkeypatch.syspath_prepend(
-        Path(__file__).parents[2] / "examples/training-pipelines"
-    )
-    convert = import_module("convert_pannuke").convert_pannuke
+    """The download cell finds both folders inside the archive's top-level directory."""
+    monkeypatch.chdir(tmp_path)
+    cache_dir = tmp_path / "tmp"
+    cache_dir.mkdir()
+    with ZipFile(cache_dir / "pannuke_sample.zip", "w") as archive:
+        archive.writestr("pannuke_sample/images/00001.png", b"patch")
+        archive.writestr("pannuke_sample/annotations/00001.db", b"store")
 
-    def png(array: np.ndarray) -> dict[str, bytes]:
-        buf = BytesIO()
-        Image.fromarray(array).save(buf, format="PNG")
-        return {"bytes": buf.getvalue()}
-
-    patch = png(np.zeros((16, 16, 3), dtype=np.uint8))
-    mask = np.zeros((16, 16), dtype=bool)
-    mask[:8, 2:12] = True
-    mask[2:5, 5:8] = False
-    mask[15, 15] = True
-    rows = [
-        {"image": patch, "instances": [png(mask)], "categories": [1]},
-        {"image": patch, "instances": [], "categories": []},
-    ]
-    features = {"categories": {"feature": {"names": ["Neoplastic", "Inflammatory"]}}}
-    table = arrow.Table.from_pylist(rows).replace_schema_metadata(
-        {"huggingface": json.dumps({"info": {"features": features}})}
-    )
-    fold = tmp_path / "fold2.parquet"
-    parquet.write_table(table, fold)
-    images, stores = convert(fold, tmp_path)
-    assert convert(fold, tmp_path) == (images, stores)
-    for index in range(2):
-        assert (images / f"{index:05d}.png").read_bytes() == patch["bytes"]
-    with closing(SQLiteStore(stores / "00000.db")) as store:
-        assert len(store) == 1
-        target = training.MaskTargetBuilder(where='props["class"] == "Inflammatory"')
-        actual = target.create_target(
-            store=store, patch_bounds=(0, 0, 16, 16), output_shape=mask.shape
-        )
-        np.testing.assert_array_equal(actual, mask)
-    with closing(SQLiteStore(stores / "00001.db")) as store:
-        assert len(store) == 0
+    namespace = {"Path": Path, "download_data": download_data}
+    _run_recipe(_cell_source(3, "pannuke_sample.zip"), namespace)
+    assert (namespace["images_dir"] / "00001.png").read_bytes() == b"patch"
+    assert (namespace["stores_dir"] / "00001.db").read_bytes() == b"store"
 
 
 @pytest.mark.parametrize("num_samples", [2, 10, 2001])
