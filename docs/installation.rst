@@ -40,7 +40,9 @@ On Windows, ``OpenJPEG`` and ``SQLite`` can be installed using the following ``c
 Rust compiler (optional)
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
-Follow the instructions on the `Rust install <https://rust-lang.org/tools/install/>`_ page to download and install the Rust compiler.
+In order to use the Rust modules in TIAToolbox, you will need to install a Rust runtime. Follow the instructions on the `Rust install <https://rust-lang.org/tools/install/>`_ page to download and install the Rust compiler.
+
+If a Rust runtime is not installed, the corresponding Rust module will fall back to its Python implementation and will show a warning in the console.
 
 macOS
 -----
