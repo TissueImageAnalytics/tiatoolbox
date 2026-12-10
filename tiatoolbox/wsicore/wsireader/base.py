@@ -385,7 +385,7 @@ class WSIReader:
         Readers also work as context managers that close on exit.
         """
 
-    def __enter__(self: WSIReader) -> Self:
+    def __enter__(self) -> Self:
         """Return this reader, to be closed when the context exits."""
         return self
 
