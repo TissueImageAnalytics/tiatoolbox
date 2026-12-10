@@ -15,6 +15,7 @@ from tiatoolbox.wsicore.wsimeta import WSIMeta
 from .base import WSIReader
 
 if TYPE_CHECKING:  # pragma: no cover
+    from collections.abc import Sequence
     from pathlib import Path
 
     from tiatoolbox.type_hints import IntBounds, IntPair, Resolution, Units
@@ -92,7 +93,7 @@ class NGFFWSIReader(WSIReader):
 
         """
         multiscales = self._multiscales
-        mpp = self._get_mpp()
+        mpp: float | Sequence[float] | np.ndarray | None = self._get_mpp()
         # This needs to be replaced once an appropriate image is available for test.
         objective_power = None
 

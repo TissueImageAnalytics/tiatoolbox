@@ -180,7 +180,7 @@ class FsspecJsonWSIReader(WSIReader):
         filetype_params["objective_power"] = objective_power
 
         return WSIMeta(
-            file_path=self.input_path,
+            file_path=self.meta_file_path,
             slide_dimensions=slide_dimensions,
             axes=self._axes,
             level_count=level_count,

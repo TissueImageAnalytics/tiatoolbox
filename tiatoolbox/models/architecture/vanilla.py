@@ -330,6 +330,8 @@ class CNNModel(ModelABC):
             Name of the CNN model backbone (e.g., "resnet18", "densenet121").
         num_classes (int):
             Number of classes output by model. Defaults to 1.
+        class_dict (dict | None):
+            Optional dictionary mapping class indices to names. Defaults to None.
         output_mode (str, keyword-only):
             What the outputs mean, which fixes how ``infer_batch`` turns
             them into probabilities and ``postproc_func`` into labels:
@@ -341,6 +343,8 @@ class CNNModel(ModelABC):
     Attributes:
         num_classes (int):
             Number of classes output by the model.
+        class_dict (dict | None):
+            Dictionary mapping class indices to names.
         output_mode (str):
             The resolved output mode.
         feat_extract (nn.Module):
@@ -361,12 +365,14 @@ class CNNModel(ModelABC):
         self: CNNModel,
         backbone: str,
         num_classes: int = 1,
+        class_dict: dict | None = None,
         *,
         output_mode: ClassifierOutputMode = "auto",
     ) -> None:
         """Initialize :class:`CNNModel`."""
         super().__init__()
         self.num_classes = num_classes
+        self.class_dict = class_dict
         self.output_mode = resolve_output_mode(output_mode, num_classes)
         self.postproc_func = _LABEL_FUNCTIONS[self.output_mode]
 

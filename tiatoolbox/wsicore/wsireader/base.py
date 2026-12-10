@@ -6,7 +6,7 @@ import logging
 import math
 from numbers import Number
 from pathlib import Path
-from typing import TYPE_CHECKING, Self, Unpack, overload
+from typing import TYPE_CHECKING, Self, TypedDict, Unpack, overload
 
 import numpy as np
 import openslide
@@ -15,20 +15,19 @@ import pandas as pd
 import tiatoolbox
 from tiatoolbox import logger, utils
 from tiatoolbox.annotation import AnnotationStore
+from tiatoolbox.type_hints import Resolution
 from tiatoolbox.utils import postproc_defs
 from tiatoolbox.utils.env_detection import pixman_warning
 
 from .detection import is_tiled_tiff, is_url
 
 if TYPE_CHECKING:  # pragma: no cover
-    from collections.abc import Iterable
+    from collections.abc import Callable, Sequence
 
     from tiatoolbox.type_hints import (
-        Bounds,
         IntBounds,
         IntPair,
         NumPair,
-        Resolution,
         Units,
         WSIPostProc,
     )
@@ -39,11 +38,46 @@ if TYPE_CHECKING:  # pragma: no cover
     from .types import WSIReaderExtraParams, WSIReaderInstanceType, WSIReaderParams
     from .virtual import VirtualWSIReader
 
+
+class TissueMaskerKwargs(TypedDict, total=False):
+    """Optional kwargs forwarded to tissue masker constructors."""
+
+    kernel_size: int | tuple[int, int] | np.ndarray
+    min_region_size: int
+
+
+def _resolution_as_float(value: Resolution) -> float:
+    """Convert a :data:`~tiatoolbox.type_hints.Resolution` to a float scalar."""
+    return float(np.asarray(value, dtype=float).reshape(-1)[0])
+
+
+def _as_int_pair(value: object) -> IntPair:
+    """Convert an array-like value to an ``(int, int)`` pair."""
+    arr = np.asarray(value, dtype=int).reshape(2)
+    return (int(arr[0]), int(arr[1]))
+
+
+def _as_int_bounds(value: object) -> IntBounds:
+    """Convert an array-like value to an ``(x0, y0, x1, y1)`` int bounds tuple."""
+    arr = np.asarray(value, dtype=int).reshape(4)
+    return (int(arr[0]), int(arr[1]), int(arr[2]), int(arr[3]))
+
+
+def _as_ndarray_proc(value: object) -> Callable[[np.ndarray], np.ndarray]:
+    """Require ``value`` to be a callable ndarray post-processor."""
+    if not callable(value):
+        msg = f"Expected a callable post-processor, got {type(value)!r}"
+        raise TypeError(msg)
+    return value
+
+
+ResolutionConversionDict = dict[str, float | np.ndarray | Resolution | None]
+
 pixman_warning()
 
 
 def _handle_virtual_wsi(
-    last_suffix: str,
+    last_suffix: str | None,
     input_path: Path,
     mpp: tuple[Number, Number] | None,
     power: Number | None,
@@ -74,11 +108,11 @@ def _handle_virtual_wsi(
     # Handle homogeneous cases (based on final suffix)
     def np_virtual_wsi(
         input_path: np.ndarray,
-        *args: Number | tuple | str | WSIMeta | None,
-        **kwargs: dict,
+        mpp: tuple[Number, Number] | None = None,
+        power: Number | None = None,
     ) -> VirtualWSIReader:
         """Create a virtual WSI from a NumPy array."""
-        return VirtualWSIReader(input_path, *args, **kwargs)
+        return VirtualWSIReader(input_path, mpp=mpp, power=power)
 
     suffix_to_reader = {
         ".npy": np_virtual_wsi,
@@ -100,7 +134,7 @@ def _handle_tiff_wsi(
     input_path: Path,
     mpp: tuple[Number, Number] | None,
     power: Number | None,
-    post_proc: str | callable | None,
+    post_proc: WSIPostProc,
 ) -> TIFFWSIReader | OpenSlideWSIReader | None:
     """Handle TIFF WSI cases.
 
@@ -254,15 +288,23 @@ class WSIReader:
         """
         from .factory import open_wsi  # skipcq: PYL-R0401  # noqa: PLC0415
 
-        return open_wsi(input_img, mpp, power, post_proc, **kwargs)
+        mpp_pair: tuple[Number, Number] | None
+        if mpp is None:
+            mpp_pair = None
+        elif isinstance(mpp, Number):
+            mpp_pair = (mpp, mpp)
+        else:
+            mpp_pair = mpp
+        return open_wsi(input_img, mpp_pair, power, post_proc, **kwargs)
 
     def __init__(
         self: WSIReader,
         input_img: str | Path | np.ndarray | AnnotationStore,
-        post_proc: callable | None = None,
+        post_proc: WSIPostProc = None,
         **kwargs: Unpack[WSIReaderParams],
     ) -> None:
         """Initialize :class:`WSIReader`."""
+        self.input_path: Path | str | None
         if isinstance(input_img, (np.ndarray, AnnotationStore)):
             self.input_path = None
         elif is_url(path_or_url=input_img):
@@ -272,7 +314,7 @@ class WSIReader:
             if not self.input_path.exists():
                 msg = f"Input path does not exist: {self.input_path}"
                 raise FileNotFoundError(msg)
-        self._m_info = None
+        self._m_info: WSIMeta | None = None
 
         mpp = kwargs.get("mpp")
         power = kwargs.get("power")
@@ -286,11 +328,24 @@ class WSIReader:
         self._manual_mpp = tuple(mpp) if mpp is not None else None
 
         # Set a manual power value
-        if power and not isinstance(power, Number):
+        if power is not None and not isinstance(power, Number):
             msg = "`power` must be a number."
             raise TypeError(msg)
-        self._manual_power = power
+        self._manual_power: float | None = (
+            float(np.asarray(power).item()) if power is not None else None
+        )
         self.post_proc = self.get_post_proc(post_proc)
+
+    @property
+    def meta_file_path(self: WSIReader) -> Path | None:
+        """``input_path`` coerced to :class:`Path` for :class:`WSIMeta`."""
+        if self.input_path is None:
+            return None
+        return (
+            self.input_path
+            if isinstance(self.input_path, Path)
+            else Path(self.input_path)
+        )
 
     @property
     def info(self: WSIReader) -> WSIMeta:
@@ -305,12 +360,13 @@ class WSIReader:
         """
         if self._m_info is not None:
             return self._m_info
-        self._m_info = self._info()
+        info = self._info()
         if self._manual_mpp:
-            self._m_info.mpp = np.array(self._manual_mpp)
-        if self._manual_power:
-            self._m_info.objective_power = self._manual_power
-        return self._m_info
+            info.mpp = np.array(self._manual_mpp)
+        if self._manual_power is not None:
+            info.objective_power = self._manual_power
+        self._m_info = info
+        return info
 
     @info.setter
     def info(self: WSIReader, meta: WSIMeta) -> None:
@@ -337,7 +393,10 @@ class WSIReader:
         """Close the reader's native handles."""
         self.close()
 
-    def get_post_proc(self: WSIReader, post_proc: str | callable | None) -> callable:
+    def get_post_proc(
+        self: WSIReader,
+        post_proc: WSIPostProc,
+    ) -> Callable[[np.ndarray], np.ndarray] | None:
         """Get the post-processing function.
 
         Args:
@@ -351,10 +410,10 @@ class WSIReader:
                 Post-processing function.
 
         """
-        if callable(post_proc):
-            return post_proc
         if post_proc is None:
             return None
+        if not isinstance(post_proc, str):
+            return post_proc
         if post_proc == "auto":
             # if its TIFFWSIReader or VirtualWSIReader, return fn to
             # allow multichannel, else return None
@@ -364,8 +423,8 @@ class WSIReader:
             if isinstance(self, (TIFFWSIReader, VirtualWSIReader)):
                 return postproc_defs.MultichannelToRGB()
             return None
-        if isinstance(post_proc, str) and hasattr(postproc_defs, post_proc):
-            return getattr(postproc_defs, post_proc)()
+        if hasattr(postproc_defs, post_proc):
+            return _as_ndarray_proc(getattr(postproc_defs, post_proc)())
         msg = f"Invalid post-processing function: {post_proc}"
         raise ValueError(msg)
 
@@ -432,7 +491,7 @@ class WSIReader:
             # element when counting forward in the regular list.
             reverse_index = np.argmax(level_resolution_sufficient[::-1])
             # Convert the index from the reversed list to the regular index (level)
-            level = (len(level_scales) - 1) - reverse_index
+            level = int((len(level_scales) - 1) - reverse_index)
         scale = level_scales[level]
 
         # Check for requested resolution > than baseline resolution
@@ -452,7 +511,7 @@ class WSIReader:
         resolution: Resolution,
         units: Units,
         precision: int = 3,
-    ) -> tuple[int, IntPair, IntPair, NumPair, IntPair]:
+    ) -> tuple[int, IntPair, IntPair, np.ndarray, IntPair]:
         """Find optimal parameters for reading a rect at a given resolution.
 
         Reading the image at full baseline resolution and re-sampling to
@@ -522,10 +581,10 @@ class WSIReader:
         level_location = np.round(np.array(location) / level_downsample).astype(int)
         return (
             read_level,
-            level_location,
-            level_read_size,
-            post_read_scale_factor,
-            baseline_read_size,
+            _as_int_pair(level_location),
+            _as_int_pair(level_read_size),
+            np.asarray(post_read_scale_factor, dtype=float).reshape(2),
+            _as_int_pair(baseline_read_size),
         )
 
     def _find_read_params_at_resolution(
@@ -534,7 +593,7 @@ class WSIReader:
         size: IntPair,
         resolution: Resolution,
         units: Units,
-    ) -> tuple[int, NumPair, IntPair, IntPair, IntPair, IntPair]:
+    ) -> tuple[int, np.ndarray, IntPair, IntPair, IntPair, IntPair]:
         """Works similarly to `_find_read_rect_params`.
 
         Return the information necessary for scaling. While
@@ -607,21 +666,21 @@ class WSIReader:
             requested_location.astype(np.float32)
             / read_level_to_resolution_scale_factor
         )
-        output = (
-            size_at_read_level,
-            location_at_read_level,
-            size_at_baseline,
-            location_at_baseline,
+        return (
+            read_level,
+            np.asarray(read_level_to_resolution_scale_factor, dtype=float).reshape(2),
+            _as_int_pair(np.ceil(size_at_read_level)),
+            _as_int_pair(np.ceil(location_at_read_level)),
+            _as_int_pair(np.ceil(size_at_baseline)),
+            _as_int_pair(np.ceil(location_at_baseline)),
         )
-        output = tuple(np.ceil(v).astype(np.int64) for v in output)
-        return (read_level, read_level_to_resolution_scale_factor, *output)
 
     def bounds_at_resolution_to_baseline(
         self: WSIReader,
-        bounds: Bounds,
+        bounds: IntBounds,
         resolution: Resolution,
         units: Units,
-    ) -> Bounds:
+    ) -> IntBounds:
         """Find corresponding bounds in baseline.
 
         Find corresponding bounds in baseline given the input is at
@@ -641,14 +700,14 @@ class WSIReader:
             size_at_baseline,
             location_at_baseline,
         ) = self._find_read_params_at_resolution(
-            tl_at_resolution,
-            size_at_resolution,
+            _as_int_pair(tl_at_resolution),
+            _as_int_pair(size_at_resolution),
             resolution,
             units,
         )
-        tl_at_baseline = location_at_baseline
-        br_at_baseline = tl_at_baseline + size_at_baseline
-        return np.concatenate([tl_at_baseline, br_at_baseline])  # bounds at baseline
+        tl_at_baseline = np.asarray(location_at_baseline)
+        br_at_baseline = tl_at_baseline + np.asarray(size_at_baseline)
+        return _as_int_bounds(np.concatenate([tl_at_baseline, br_at_baseline]))
 
     def slide_dimensions(
         self: WSIReader,
@@ -686,7 +745,7 @@ class WSIReader:
             wsi_shape_at_resolution,
             _,
         ) = self.find_read_bounds_params(
-            [0, 0, *list(wsi_shape_at_baseline)],
+            _as_int_bounds((0, 0, *wsi_shape_at_baseline)),
             resolution,
             units,
             precision,
@@ -695,11 +754,11 @@ class WSIReader:
 
     def find_read_bounds_params(
         self: WSIReader,
-        bounds: Bounds,
+        bounds: IntBounds,
         resolution: Resolution,
         units: Units,
         precision: int = 3,
-    ) -> tuple[int, IntBounds, IntPair, IntPair, np.ndarray]:
+    ) -> tuple[int, IntBounds, IntPair, np.ndarray]:
         """Find optimal parameters for reading bounds at a given resolution.
 
         Args:
@@ -745,16 +804,16 @@ class WSIReader:
         size = np.array([end_x - start_x, end_y - start_y])
         level_size = np.round(np.array(size) / level_downsample).astype(int)
         level_location = np.round(location / level_downsample).astype(int)
-        level_bounds = (*level_location, *(level_location + level_size))
-        output_size = np.round(level_size * post_read_scale_factor).astype(int)
+        level_bounds = _as_int_bounds((*level_location, *(level_location + level_size)))
+        output_size = _as_int_pair(np.round(level_size * post_read_scale_factor))
         return (read_level, level_bounds, output_size, post_read_scale_factor)
 
     @staticmethod
     def _check_unit_conversion_integrity(
         input_unit: str,
-        output_unit: str,
-        baseline_mpp: Resolution,
-        baseline_power: Resolution,
+        output_unit: str | None,
+        baseline_mpp: Resolution | None,
+        baseline_power: Resolution | None,
     ) -> None:
         """Checks integrity of units before unit conversion.
 
@@ -812,39 +871,70 @@ class WSIReader:
         self: WSIReader,
         input_unit: Units,
         input_res: Resolution,
-        baseline_mpp: Resolution,
-        baseline_power: Resolution,
-    ) -> dict:
+        baseline_mpp: Resolution | None,
+        baseline_power: Resolution | None,
+    ) -> ResolutionConversionDict:
         """Calculate output_res as dictionary based on input_unit and resolution."""
-        output_dict = {
+        output_dict: ResolutionConversionDict = {
             "mpp": None,
             "power": None,
             "baseline": None,
         }
         if input_unit == "mpp":
             if isinstance(input_res, (list, tuple, np.ndarray)):
-                output_dict["mpp"] = np.array(input_res)
+                output_dict["mpp"] = np.array(input_res, dtype=float)
             else:
-                output_dict["mpp"] = np.array([input_res, input_res])
-            output_dict["baseline"] = baseline_mpp[0] / output_dict["mpp"][0]
+                res_val = _resolution_as_float(input_res)
+                output_dict["mpp"] = np.array([res_val, res_val])
+            # Integrity check ensures baseline_mpp is present for mpp input.
+            if baseline_mpp is None:
+                msg = (
+                    "Missing 'mpp': `input_unit` has been set to 'mpp' while "
+                    "there is no information about 'mpp' in WSI meta data."
+                )
+                raise ValueError(msg)
+            baseline_mpp_arr = np.asarray(baseline_mpp, dtype=float)
+            mpp_arr = np.asarray(output_dict["mpp"], dtype=float)
+            baseline_scale = float(baseline_mpp_arr[0] / mpp_arr[0])
+            output_dict["baseline"] = baseline_scale
             if baseline_power is not None:
-                output_dict["power"] = output_dict["baseline"] * baseline_power
+                output_dict["power"] = baseline_scale * _resolution_as_float(
+                    baseline_power,
+                )
             return output_dict
         if input_unit == "power":
-            output_dict["baseline"] = input_res / baseline_power
+            # Integrity check ensures baseline_power is present for power input.
+            if baseline_power is None:
+                msg = (
+                    "Missing 'objective_power': `input_unit` has been set to 'power' "
+                    "while there is no information about 'objective_power' "
+                    "in WSI meta data."
+                )
+                raise ValueError(msg)
+            output_dict["baseline"] = _resolution_as_float(
+                input_res,
+            ) / _resolution_as_float(baseline_power)
             output_dict["power"] = input_res
         elif input_unit == "level":
             level_scales = self.info.relative_level_scales(input_res, input_unit)
             output_dict["baseline"] = level_scales[0]
             if baseline_power is not None:
-                output_dict["power"] = output_dict["baseline"] * baseline_power
+                output_dict["power"] = np.asarray(
+                    output_dict["baseline"],
+                    dtype=float,
+                ) * _resolution_as_float(baseline_power)
         else:  # input_unit == 'baseline'
             output_dict["baseline"] = input_res
             if baseline_power is not None:
-                output_dict["power"] = baseline_power * output_dict["baseline"]
+                output_dict["power"] = _resolution_as_float(
+                    baseline_power,
+                ) * np.asarray(output_dict["baseline"], dtype=float)
 
         if baseline_mpp is not None:
-            output_dict["mpp"] = baseline_mpp / output_dict["baseline"]
+            output_dict["mpp"] = np.asarray(baseline_mpp, dtype=float) / np.asarray(
+                output_dict["baseline"],
+                dtype=float,
+            )
 
         return output_dict
 
@@ -853,7 +943,7 @@ class WSIReader:
         input_res: Resolution,
         input_unit: Units,
         output_unit: Units | None = None,
-    ) -> Resolution:
+    ) -> Resolution | ResolutionConversionDict | None:
         """Converts resolution value between different units.
 
         This function accepts a resolution and its units in the input
@@ -920,11 +1010,15 @@ class WSIReader:
 
     def _find_tile_params(
         self: WSIReader,
-        tile_objective_value: Number,
-    ) -> tuple[int, IntPair, int, Number]:
+        tile_objective_value: float,
+    ) -> tuple[int, IntPair, int, float]:
         """Find the params for save tiles."""
-        rescale = self.info.objective_power / tile_objective_value
-        if not rescale.is_integer():
+        objective_power = self.info.objective_power
+        if objective_power is None:
+            msg = "Unable to determine tile parameters without objective power."
+            raise ValueError(msg)
+        rescale: float | int = objective_power / tile_objective_value
+        if not float(rescale).is_integer():
             msg = (
                 "Tile objective value must be an integer multiple of the "
                 "objective power of the slide."
@@ -939,10 +1033,10 @@ class WSIReader:
             level_scale = np.log2(rescale)
             if not level_scale.is_integer():
                 raise ValueError  # noqa: TRY301
-            level_scale = np.int_(level_scale)
-            if level_scale not in scale_levels_available:
+            level_scale_int = int(level_scale)
+            if level_scale_int not in scale_levels_available:
                 raise IndexError  # noqa: TRY301
-            level = scale_levels_available.index(level_scale)
+            level = scale_levels_available.index(level_scale_int)
             slide_dimension = self.info.level_dimensions[level]
             rescale = 1
         # Raise index error if desired pyramid level not embedded
@@ -950,7 +1044,7 @@ class WSIReader:
         except IndexError:
             level = 0
             slide_dimension = self.info.level_dimensions[level]
-            rescale = np.int_(rescale)
+            rescale = int(rescale)
             logger.warning(
                 "Reading WSI at level 0. Desired tile_objective_value %s "
                 "not available.",
@@ -965,9 +1059,9 @@ class WSIReader:
                 "not allowed.",
                 str(tile_objective_value),
             )
-            tile_objective_value = self.info.objective_power
+            tile_objective_value = objective_power
 
-        return level, slide_dimension, rescale, tile_objective_value
+        return level, _as_int_pair(slide_dimension), int(rescale), tile_objective_value
 
     def read_rect_at_resolution(
         self: WSIReader,
@@ -977,7 +1071,7 @@ class WSIReader:
         units: Units = "level",
         interpolation: str = "optimize",
         pad_mode: str = "constant",
-        pad_constant_values: Number | Iterable[NumPair] = 0,
+        pad_constant_values: int | IntPair = 0,
         **kwargs: dict,
     ) -> np.ndarray:
         """Helper to perform `read_rect` at resolution.
@@ -1197,12 +1291,12 @@ class WSIReader:
 
     def read_bounds(
         self: WSIReader,
-        bounds: Bounds,
+        bounds: IntBounds,
         resolution: Resolution = 0,
         units: Units = "level",
         interpolation: str = "optimize",
         pad_mode: str = "constant",
-        pad_constant_values: Number | Iterable[NumPair] = 0,
+        pad_constant_values: int | IntPair = 0,
         coord_space: str = "baseline",
         **kwargs: dict,
     ) -> np.ndarray:
@@ -1374,7 +1468,7 @@ class WSIReader:
 
         """
         slide_dimensions = self.info.slide_dimensions
-        bounds = (0, 0, *slide_dimensions)
+        bounds = _as_int_bounds((0, 0, *slide_dimensions))
         return self.read_bounds(bounds, resolution=resolution, units=units)
 
     def tissue_mask(
@@ -1382,7 +1476,7 @@ class WSIReader:
         method: str = "otsu",
         resolution: Resolution = 1.25,
         units: Units = "power",
-        **masker_kwargs: dict,
+        **masker_kwargs: Unpack[TissueMaskerKwargs],
     ) -> VirtualWSIReader:
         """Create a tissue mask and wrap it in a VirtualWSIReader.
 
@@ -1415,21 +1509,28 @@ class WSIReader:
         if method not in ["otsu", "morphological"]:
             msg = f"Invalid tissue masking method: {method}."
             raise ValueError(msg)
+        masker: tissuemask.TissueMasker
         if method == "morphological":
-            mpp = None
-            power = None
+            mpp: float | tuple[float, float] | None = None
+            power: float | tuple[float, float] | None = None
+            res_arr = np.asarray(resolution, dtype=float).reshape(-1)
+            masker_resolution: float | tuple[float, float] = (
+                (float(res_arr[0]), float(res_arr[1]))
+                if res_arr.size == 2  # noqa: PLR2004
+                else float(res_arr[0])
+            )
             if units == "mpp":
-                mpp = resolution
+                mpp = masker_resolution
             elif units == "power":
-                power = resolution
+                power = masker_resolution
             masker = tissuemask.MorphologicalMasker(
                 mpp=mpp,
                 power=power,
                 **masker_kwargs,
             )
-        elif method == "otsu":
-            masker = tissuemask.OtsuTissueMasker(**masker_kwargs)
-        mask_img = masker.fit_transform([thumbnail])[0]
+        else:
+            masker = tissuemask.OtsuTissueMasker()
+        mask_img = masker.fit_transform(np.asarray([thumbnail]))[0]
         return VirtualWSIReader(mask_img.astype(np.uint8), info=self.info, mode="bool")
 
     def save_tiles(
@@ -1470,13 +1571,18 @@ class WSIReader:
         if verbose:
             logger.setLevel(logging.DEBUG)
 
-        logger.debug("Processing %s.", self.input_path.name)
+        if self.input_path is None:
+            msg = "Cannot save tiles without a file path input."
+            raise ValueError(msg)
+        input_name = Path(self.input_path).name
+        logger.debug("Processing %s.", input_name)
 
-        output_dir = Path(output_dir, self.input_path.name)
+        output_dir = Path(output_dir, input_name)
 
-        level, slide_dimension, rescale, tile_objective_value = self._find_tile_params(
+        level, slide_dimension, rescale, resolved_objective = self._find_tile_params(
             tile_objective_value,
         )
+        tile_objective_value = int(resolved_objective)
 
         tile_read_size = np.multiply(tile_read_size, rescale)
         slide_h = slide_dimension[1]
@@ -1577,10 +1683,10 @@ class WSIReader:
     @staticmethod
     def _estimate_mpp_objective_power(
         objective_power: float | None,
-        mpp: float | tuple[float] | tuple[float, float] | None,
+        mpp: float | Sequence[float] | np.ndarray | None,
     ) -> tuple[
         float | None,
-        float | tuple[float] | tuple[float, float] | np.ndarray | None,
+        float | Sequence[float] | np.ndarray | None,
     ]:
         """Estimate objective power or mpp if one of these is available."""
         if objective_power is not None and mpp is not None:
@@ -1603,12 +1709,16 @@ class WSIReader:
             return objective_power, mpp  # estimate objective power from mpp
 
         # mpp is None
-        mpp = utils.misc.objective_power2mpp(
+        estimated_mpp = utils.misc.objective_power2mpp(
             objective_power=np.asarray(objective_power),  # ensures ndarray output
         )
         # float ensures expected output type
-        mpp = np.array([float(mpp), float(mpp)]) if mpp.ndim == 0 else mpp
+        mpp_out: np.ndarray = (
+            np.array([float(estimated_mpp), float(estimated_mpp)])
+            if estimated_mpp.ndim == 0
+            else estimated_mpp
+        )
         logger.warning(
             "Metadata: microns-per-pixel (MPP) inferred from Objective power.",
         )
-        return objective_power, mpp  # estimate objective power from mpp
+        return objective_power, mpp_out  # estimate objective power from mpp
