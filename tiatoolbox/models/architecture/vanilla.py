@@ -268,10 +268,14 @@ class CNNModel(ModelABC):
             Name of the CNN model backbone (e.g., "resnet18", "densenet121").
         num_classes (int):
             Number of classes output by model. Defaults to 1.
+        class_dict (dict | None):
+            Optional dictionary mapping class indices to names. Defaults to None.
 
     Attributes:
         num_classes (int):
             Number of classes output by the model.
+        class_dict (dict | None):
+            Dictionary mapping class indices to names.
         feat_extract (nn.Module):
             Backbone CNN model.
         pool (nn.Module):
@@ -286,10 +290,16 @@ class CNNModel(ModelABC):
 
     """
 
-    def __init__(self: CNNModel, backbone: str, num_classes: int = 1) -> None:
+    def __init__(
+        self: CNNModel,
+        backbone: str,
+        num_classes: int = 1,
+        class_dict: dict | None = None,
+    ) -> None:
         """Initialize :class:`CNNModel`."""
         super().__init__()
         self.num_classes = num_classes
+        self.class_dict = class_dict
 
         # By default pretrained weights are not downloaded
         self.feat_extract = _get_architecture(backbone)
