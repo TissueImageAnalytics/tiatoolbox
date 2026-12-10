@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from numbers import Number
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -105,7 +105,7 @@ class WSIMeta:
         level_count: int | None = None,
         level_downsamples: Sequence[float] | None = (1,),
         vendor: str | None = None,
-        mpp: Sequence[float] | None = None,
+        mpp: float | Sequence[float] | np.ndarray | None = None,
         file_path: Path | None = None,
         raw: Mapping[str, str] | None = None,
     ) -> None:
@@ -127,7 +127,15 @@ class WSIMeta:
             int(level_count) if level_count is not None else len(self.level_dimensions)
         )
         self.vendor = str(vendor)
-        self.mpp = np.array([float(x) for x in mpp]) if mpp is not None else None
+        if mpp is None:
+            self.mpp = None
+        else:
+            mpp_arr: np.ndarray = np.asarray(mpp, dtype=float).reshape(-1)
+            self.mpp = (
+                np.array([float(mpp_arr[0]), float(mpp_arr[0])])
+                if mpp_arr.size == 1
+                else np.array([float(x) for x in mpp_arr])
+            )
         self.file_path = Path(file_path) if file_path is not None else None
         self.raw = raw if raw is not None else None
 
@@ -280,17 +288,17 @@ class WSIMeta:
             return np.array(x)
 
         if units == "level":
-            resolution = cast("float", resolution)
-            if resolution >= len(level_downsamples):
+            level_index = float(np.asarray(resolution, dtype=float).reshape(-1)[0])
+            if level_index >= len(level_downsamples):
                 msg = (
-                    f"Target scale level {resolution} > "
+                    f"Target scale level {level_index} > "
                     f"number of levels {len(level_downsamples)} in WSI"
                 )
                 raise ValueError(
                     msg,
                 )
             resolution_array = np.array(
-                [self.level_downsample(resolution)] * 2, dtype=float
+                [self.level_downsample(level_index)] * 2, dtype=float
             )
             base_scale = np.array([1.0, 1.0], dtype=float)
 
