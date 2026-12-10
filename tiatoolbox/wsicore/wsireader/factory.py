@@ -248,8 +248,7 @@ def try_annotation_store(
     from .annotation_store import AnnotationStoreReader  # noqa: PLC0415
 
     if last_suffix == ".db":
-        reader_kwargs: WSIReaderParams = {**kwargs, "post_proc": post_proc}
-        return AnnotationStoreReader(input_path, **reader_kwargs)
+        return AnnotationStoreReader(input_path, post_proc=post_proc, **kwargs)
     return None
 
 

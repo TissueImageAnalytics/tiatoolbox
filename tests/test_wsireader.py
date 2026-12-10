@@ -66,6 +66,7 @@ from tiatoolbox.wsicore.wsireader import (
     transformed,
     virtual,
 )
+from tiatoolbox.wsicore.wsireader.base import _as_ndarray_proc
 from tiatoolbox.wsicore.wsireader.detection import is_valid_zarr_fsspec
 from tiatoolbox.wsicore.wsireader.factory import (
     _handle_special_cases,
@@ -3659,6 +3660,13 @@ def test_wsireader_find_tile_params_edge_cases(sample_svs: Path) -> None:
     with pytest.raises(ValueError, match="integer multiple"):
         wsi._find_tile_params(3.7)
 
+    # Missing objective power cannot determine tile parameters
+    _info = deepcopy(wsi.info)
+    _info.objective_power = None
+    wsi._m_info = _info
+    with pytest.raises(ValueError, match="without objective power"):
+        wsi._find_tile_params(5)
+
 
 def test_wsireader_check_unit_conversion_integrity_edge_cases() -> None:
     """Test _check_unit_conversion_integrity with various inputs."""
@@ -3693,6 +3701,36 @@ def test_wsireader_prepare_output_dict_edge_cases(sample_svs: Path) -> None:
     result = wsi._prepare_output_dict("mpp", 0.5, (0.25, 0.25), 40.0)
     assert "mpp" in result
     assert np.array_equal(result["mpp"], np.array([0.5, 0.5]))
+
+    # mpp path with no baseline power skips power conversion
+    result = wsi._prepare_output_dict("mpp", 0.5, (0.25, 0.25), None)
+    assert result["power"] is None
+    assert result["baseline"] == pytest.approx(0.5)
+
+    # when baseline metadata is missing
+    with pytest.raises(ValueError, match="Missing 'mpp'"):
+        wsi._prepare_output_dict("mpp", 0.5, None, 40.0)
+    with pytest.raises(ValueError, match="Missing 'objective_power'"):
+        wsi._prepare_output_dict("power", 20.0, (0.25, 0.25), None)
+
+
+def test_as_ndarray_proc_requires_callable() -> None:
+    """Test _as_ndarray_proc rejects non-callable values."""
+
+    def identity(x: np.ndarray) -> np.ndarray:
+        """Identity post-processor."""
+        return x
+
+    assert _as_ndarray_proc(identity) is identity
+    with pytest.raises(TypeError, match="Expected a callable post-processor"):
+        _as_ndarray_proc(123)
+
+
+def test_wsireader_meta_file_path_virtual() -> None:
+    """Test meta_file_path for VirtualWSIReader with array input."""
+    wsi = VirtualWSIReader(np.ones((8, 8, 3), dtype=np.uint8))
+    assert wsi.input_path is None
+    assert wsi.meta_file_path is None
 
 
 def test_arrayview_edge_cases() -> None:
@@ -4072,6 +4110,13 @@ def test_tiffwsireader_get_colors_from_meta_edge_cases(sample_ome_tiff: Path) ->
     assert wsi._get_colors_from_meta() is None
     assert pp.__dict__ == before
 
+    # Missing Description / raw metadata returns early
+    wsi._m_info = SimpleNamespace(raw=None)
+    assert wsi._get_colors_from_meta() is None
+    wsi._m_info = SimpleNamespace(raw={})
+    assert wsi._get_colors_from_meta() is None
+    assert pp.__dict__ == before
+
 
 def test_wsireader_save_tiles_edge_cases(
     sample_svs: Path, track_tmp_path: Path
@@ -4091,6 +4136,16 @@ def test_wsireader_save_tiles_edge_cases(
     # Check that PNG files were created
     output_dir = track_tmp_path / "test_png_tiles" / wsi.input_path.name
     assert any(f.suffix == ".png" for f in output_dir.iterdir())
+
+    # Array-backed virtual readers have no file path
+    virtual_wsi = VirtualWSIReader(np.ones((8, 8, 3), dtype=np.uint8))
+    with pytest.raises(ValueError, match="without a file path input"):
+        virtual_wsi.save_tiles(
+            output_dir=str(track_tmp_path / "test_virtual_tiles"),
+            tile_objective_value=5,
+            tile_read_size=(4, 4),
+            verbose=False,
+        )
 
 
 def test_wsireader_tissue_mask_edge_cases(sample_svs: Path) -> None:

@@ -15,7 +15,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from numbers import Number
     from pathlib import Path
 
-    from tiatoolbox.type_hints import IntBounds, IntPair, Resolution, Units
+    from tiatoolbox.type_hints import IntBounds, IntPair, Resolution, Units, WSIPostProc
 
 
 class VirtualWSIReader(WSIReader):
@@ -70,7 +70,7 @@ class VirtualWSIReader(WSIReader):
         power: Number | None = None,
         info: WSIMeta | None = None,
         mode: str = "rgb",
-        post_proc: str | callable | None = "auto",
+        post_proc: WSIPostProc = "auto",
     ) -> None:
         """Initialize :class:`VirtualWSIReader`."""
         super().__init__(
@@ -124,7 +124,7 @@ class VirtualWSIReader(WSIReader):
 
         """
         param = WSIMeta(
-            file_path=self.input_path,
+            file_path=self.meta_file_path,
             axes="YSX",
             objective_power=None,
             # align to XY to match with OpenSlide
@@ -417,7 +417,7 @@ class VirtualWSIReader(WSIReader):
         bounds: IntBounds,
         resolution: Resolution = 0,
         units: Units = "level",
-        interpolation: str = "optimize",
+        interpolation: str | None = "optimize",
         pad_mode: str = "constant",
         pad_constant_values: int | IntPair = 0,
         coord_space: str = "baseline",
