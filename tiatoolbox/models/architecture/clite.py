@@ -305,7 +305,7 @@ class CLiTE(ModelABC):
 
     Examples:
         >>> from tiatoolbox.models.architecture import get_pretrained_model
-        >>> model, ioconfig = get_pretrained_model("clite")
+        >>> model, ioconfig = get_pretrained_model("c-lite")
         >>> # or with weights of your own
         >>> model = CLiTE()
         >>> model.load_state_dict(torch.load("clite.pth"))
@@ -477,6 +477,27 @@ class CLiTE(ModelABC):
             output = model(imgs)
         return [output.cpu().numpy()]
 
+    def load_state_dict(  # type: ignore[override]
+        self: CLiTE,
+        state_dict: dict,
+        strict: bool = True,  # noqa: FBT001, FBT002
+        assign: bool = False,  # noqa: FBT001, FBT002
+    ) -> nn.modules.module._IncompatibleKeys:
+        """Load weights from a plain state dict or a C-LiTE training checkpoint.
+
+        Training checkpoints (e.g. ``{"teacher": {"backbone.<name>": ...}}``,
+        as released) are unwrapped with :func:`extract_backbone_state_dict`,
+        so they load directly, including through `get_pretrained_model`.
+        The RoPE frequency buffers are fixed by the architecture; if a
+        checkpoint does not include them, the model's own values are kept.
+
+        """
+        sd = extract_backbone_state_dict(dict(state_dict))
+        for key, value in super().state_dict().items():
+            if key.endswith(("attn.rope.freqs", "attn.rope_reg.freqs")):
+                sd.setdefault(key, value)
+        return super().load_state_dict(sd, strict=strict, assign=assign)
+
     @classmethod
     def from_state_dict(
         cls: type[CLiTE],
@@ -488,10 +509,11 @@ class CLiTE(ModelABC):
         The embedding size, depth, number of heads, patch size, position grid,
         number of registers, MLP size, QKV bias and gating are read from the
         weights. `rope_pt_seq_len` and `reg_theta` cannot be inferred and use
-        the defaults unless given in `kwargs`.
+        the defaults unless given in `kwargs`. `state_dict` may also be a
+        training checkpoint.
 
         """
-        sd = state_dict
+        sd = extract_backbone_state_dict(dict(state_dict))
         embed_dim = sd["cls_token"].shape[-1]
         head_dim = sd["blocks.0.attn.q_norm.weight"].shape[0]
         num_heads = embed_dim // head_dim
