@@ -170,7 +170,7 @@ def test_convert_and_get_pretrained_model(tmp_path: Path) -> None:
     loaded = torch.load(dst, map_location="cpu", weights_only=True)
     assert loaded.keys() == sd.keys()
 
-    model, ioconfig = get_pretrained_model("clite", pretrained_weights=dst)
+    model, ioconfig = get_pretrained_model("c-lite", pretrained_weights=dst)
     assert isinstance(model, CLiTE)
     assert isinstance(ioconfig, IOPatchPredictorConfig)
     assert tuple(ioconfig.patch_input_shape) == (64, 64)
@@ -191,3 +191,36 @@ def test_train_after_inference_mode() -> None:
     model.train()
     model(imgs).sum().backward()
     assert model.cls_token.grad is not None
+
+
+def test_load_training_checkpoint(tmp_path: Path) -> None:
+    """The released training checkpoint loads as is, including via the registry.
+
+    It has the layout ``{"teacher": {"backbone.<name>": ..., "dino_head...": ...}}``.
+    """
+    torch.manual_seed(1)
+    reference = CLiTE().eval()
+    sd = reference.state_dict()
+    teacher = {f"backbone.{k}": v for k, v in sd.items()}
+    teacher["dino_head.mlp.0.weight"] = torch.zeros(4, 4)
+    teacher["ibot_head.mlp.0.weight"] = torch.zeros(4, 4)
+    path = tmp_path / "c-lite.pth"
+    torch.save({"teacher": teacher}, path)
+
+    # Same call path as the downloaded weights: load_torch_model(strict=True)
+    model, _ = get_pretrained_model("c-lite", pretrained_weights=path)
+    imgs = torch.rand(2, 3, 64, 64)
+    with torch.no_grad():
+        torch.testing.assert_close(model(imgs), reference(imgs))
+
+    # RoPE buffers are optional in a checkpoint; the computed ones are kept.
+    no_freqs = {k: v for k, v in sd.items() if not k.endswith(".freqs")}
+    model = CLiTE()
+    model.load_state_dict({"teacher": no_freqs})
+    with torch.no_grad():
+        torch.testing.assert_close(model.eval()(imgs), reference(imgs))
+
+    # Anything else missing is still an error.
+    del no_freqs["norm.weight"]
+    with pytest.raises(RuntimeError, match=r"norm\.weight"):
+        CLiTE().load_state_dict(no_freqs)
