@@ -1,8 +1,10 @@
 Training
 ========
 
-``tiatoolbox.models.training`` trains PyTorch models on pathology data and
-hands them to TIAToolbox's inference engines. You supply the model, an
+TIAToolbox provides a training API in ``tiatoolbox.models.training`` that allows training
+PyTorch models on pathology data, providing annotation-store backed target builders and datasets.
+It saves models that can be handed directly to TIAToolbox's inference engines for easy WSI-level
+inference. You can supply the model (or choose an existing tiatoolbox model architecture), an
 optimizer and PyTorch ``DataLoader`` objects. The package provides:
 
 - **Datasets** for patch folders, image/mask pairs, annotation stores and
@@ -19,7 +21,7 @@ optimizer and PyTorch ``DataLoader`` objects. The package provides:
   configuration for an inference engine, re-using tiatoolbox machinery for loading
   its packaged pre-trained models.
 
-Three example notebooks walk through complete runs:
+Three example notebooks walk through complete training runs:
 
 - :doc:`_notebooks/jnb/training-pipelines/01-training-patch-folder-classification`: a patch
   classifier trained from per-class folders, with checkpointing, resuming and
