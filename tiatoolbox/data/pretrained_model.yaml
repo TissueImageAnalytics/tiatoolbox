@@ -2157,12 +2157,17 @@ efficientunet-tissue_mask:
             save_resolution: {'units': 'mpp', 'resolution': 8.0}
             ignore_index: 0
 c-lite:
-     hf_repo_id: TIACentre/TIAToolbox_pretrained_weights
-     architecture:
+    hf_repo_id: TIACentre/TIAToolbox_pretrained_weights
+    catalog:
+        description: >
+            Lightweight foundation model that extracts cell-level features (CLS token embeddings) from 64x64 cell-centred crops in H&E images across different cancer types.
+        tissue_type:
+            - agnostic
+    architecture:
         class: clite.CLiTE
         kwargs:
             feature_mode: cls
-     ioconfig:
+    ioconfig:
         class: io_config.IOPatchPredictorConfig
         kwargs:
             patch_input_shape: [64, 64]
