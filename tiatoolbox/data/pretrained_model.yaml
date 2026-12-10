@@ -2168,4 +2168,3 @@ c-lite:
             patch_input_shape: [64, 64]
             stride_shape: [64, 64]
             input_resolutions: [{"resolution": 0.5, "units": "mpp"}]
-
