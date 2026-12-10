@@ -1189,7 +1189,7 @@ efficientunet-tissue_mask:
             stride_shape: [480, 480]
             save_resolution: {'units': 'mpp', 'resolution': 8.0}
             ignore_index: 0
-clite:
+c-lite:
      hf_repo_id: TIACentre/TIAToolbox_pretrained_weights
      architecture:
         class: clite.CLiTE
@@ -1201,3 +1201,4 @@ clite:
             patch_input_shape: [64, 64]
             stride_shape: [64, 64]
             input_resolutions: [{"resolution": 0.5, "units": "mpp"}]
+
