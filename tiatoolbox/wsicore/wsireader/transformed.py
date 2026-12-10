@@ -12,14 +12,14 @@ import SimpleITK as sitk  # noqa: N813
 from numpy.linalg import inv
 
 from tiatoolbox import utils
-from tiatoolbox.wsicore.wsireader import VirtualWSIReader
 
 from .base import WSIReader
+from .virtual import VirtualWSIReader
 
 if TYPE_CHECKING:  # pragma: no cover
     from numbers import Number
 
-    from tiatoolbox.type_hints import Bounds, IntPair, Resolution, Units
+    from tiatoolbox.type_hints import IntBounds, IntPair, Resolution, Units
     from tiatoolbox.wsicore.wsimeta import WSIMeta
 
 
@@ -583,10 +583,18 @@ class TransformedWSIReader(WSIReader):
         )
 
         if self.transform_type == "displacement":
+            level_location_arr = np.asarray(_level_location)
+            level_size_arr = np.asarray(level_size)
             transformed_location, max_size, transformed_grid = (
                 self.get_transformed_location_df(
-                    _level_location - pad,
-                    level_size + pad * 2,
+                    (
+                        int(level_location_arr[0] - pad),
+                        int(level_location_arr[1] - pad),
+                    ),
+                    (
+                        int(level_size_arr[0] + pad * 2),
+                        int(level_size_arr[1] + pad * 2),
+                    ),
                     read_level,
                 )
             )
@@ -627,17 +635,17 @@ class TransformedWSIReader(WSIReader):
             transformed_patch = self.transform_patch(patch, max_size)
 
         # Resize to desired size
-        post_read_scale = float(post_read_scale[0]), float(post_read_scale[1])
+        scale_factor = (float(post_read_scale[0]), float(post_read_scale[1]))
         return utils.transforms.imresize(
             img=transformed_patch,
-            scale_factor=post_read_scale,
+            scale_factor=scale_factor,
             output_size=size,
             interpolation=interpolation,
         )
 
     def read_bounds(
         self: TransformedWSIReader,
-        bounds: Bounds,
+        bounds: IntBounds,
         resolution: Resolution = 0,
         units: Units = "level",
         interpolation: str = "optimize",
@@ -810,10 +818,10 @@ class TransformedWSIReader(WSIReader):
             transformed_patch = self.transform_patch(patch, max_size)
 
         # Resize to desired size
-        post_read_scale = float(post_read_scale[0]), float(post_read_scale[1])
+        scale_factor = (float(post_read_scale[0]), float(post_read_scale[1]))
         return utils.transforms.imresize(
             img=transformed_patch,
-            scale_factor=post_read_scale,
+            scale_factor=scale_factor,
             output_size=size_at_requested,
             interpolation=interpolation,
         )

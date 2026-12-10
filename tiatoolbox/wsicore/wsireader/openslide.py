@@ -13,10 +13,11 @@ from tiatoolbox.wsicore.wsimeta import WSIMeta
 from .base import WSIReader
 
 if TYPE_CHECKING:  # pragma: no cover
+    from collections.abc import Sequence
     from numbers import Number
     from pathlib import Path
 
-    from tiatoolbox.type_hints import IntPair, Resolution, Units
+    from tiatoolbox.type_hints import IntBounds, IntPair, Resolution, Units, WSIPostProc
 
 
 class OpenSlideWSIReader(WSIReader):
@@ -45,7 +46,7 @@ class OpenSlideWSIReader(WSIReader):
         input_img: str | Path | np.ndarray,
         mpp: tuple[Number, Number] | None = None,
         power: Number | None = None,
-        post_proc: str | callable | None = "auto",
+        post_proc: WSIPostProc = "auto",
     ) -> None:
         """Initialize :class:`OpenSlideWSIReader`."""
         super().__init__(input_img=input_img, mpp=mpp, power=power, post_proc=post_proc)
@@ -297,7 +298,7 @@ class OpenSlideWSIReader(WSIReader):
 
     def read_bounds(
         self: OpenSlideWSIReader,
-        bounds: IntPair,
+        bounds: IntBounds,
         resolution: Resolution = 0,
         units: Units = "level",
         interpolation: str = "optimize",
@@ -483,7 +484,7 @@ class OpenSlideWSIReader(WSIReader):
         return utils.transforms.background_composite(image=im_region, alpha=False)
 
     @staticmethod
-    def _estimate_mpp(props: openslide.OpenSlide.properties) -> tuple:
+    def _estimate_mpp(props: openslide._PropertyMap) -> tuple[float, float] | None:
         """Find microns per pixel (mpp).
 
         Args:
@@ -543,7 +544,7 @@ class OpenSlideWSIReader(WSIReader):
         level_downsamples = self.openslide_wsi.level_downsamples
         vendor = props.get(openslide.PROPERTY_NAME_VENDOR)
 
-        mpp = self._estimate_mpp(props)
+        mpp: float | Sequence[float] | np.ndarray | None = self._estimate_mpp(props)
 
         # Fallback to calculating objective power & mpp
         objective_power, mpp = self._estimate_mpp_objective_power(
@@ -552,7 +553,7 @@ class OpenSlideWSIReader(WSIReader):
         )
 
         return WSIMeta(
-            file_path=self.input_path,
+            file_path=self.meta_file_path,
             axes="YXS",
             objective_power=objective_power,
             slide_dimensions=slide_dimensions,

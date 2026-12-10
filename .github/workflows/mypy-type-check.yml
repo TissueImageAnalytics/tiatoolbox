@@ -64,15 +64,4 @@ jobs:
           tiatoolbox/models/models_abc.py \
           tiatoolbox/models/architecture/__init__.py \
           tiatoolbox/models/architecture/utils.py \
-          tiatoolbox/wsicore/__init__.py \
-          tiatoolbox/wsicore/wsimeta.py \
-          tiatoolbox/wsicore/metadata/ \
-          tiatoolbox/wsicore/wsireader/factory.py \
-          tiatoolbox/wsicore/wsireader/detection.py \
-          tiatoolbox/wsicore/wsireader/types.py \
-          tiatoolbox/wsicore/wsireader/__init__.py \
-          tiatoolbox/wsicore/wsireader/jp2.py \
-          tiatoolbox/wsicore/wsireader/dicom.py \
-          tiatoolbox/wsicore/wsireader/ngff.py \
-          tiatoolbox/wsicore/wsireader/annotation_store.py \
-          tiatoolbox/wsicore/wsireader/transformed.py
+          tiatoolbox/wsicore

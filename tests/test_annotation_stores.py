@@ -198,7 +198,7 @@ def fill_store(
         path: str | Path,
     ) -> tuple[list[str], AnnotationStore]:
         """Private function to fill stores with data."""
-        rng = np.random.default_rng()
+        rng = np.random.default_rng(0)
         store = store_class(path)
         annotations = [Annotation(cell) for cell in cell_grid] + [
             Annotation(point, properties={"class": int(rng.integers(0, 5))})
