@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import json
 import pickle
-from contextlib import closing
-from importlib import import_module
 from pathlib import Path
 from types import SimpleNamespace
 from zipfile import ZipFile
@@ -17,12 +15,10 @@ import torch
 from PIL import Image
 from torch.utils.data import Subset
 
-from tiatoolbox.annotation import SQLiteStore
 from tiatoolbox.models import training
 from tiatoolbox.models.architecture.kongnet import KongNet
 from tiatoolbox.models.dataset import predefined_preproc_func
 from tiatoolbox.utils.misc import download_data
-from tiatoolbox.wsicore.wsireader import WSIReader
 
 
 def _cell_source(number: int, marker: str) -> str:
@@ -79,46 +75,6 @@ def test_classification_example_keeps_validation_unaugmented(tmp_path: Path) -> 
     expected = val[0]["image"]
     val.dataset.set_epoch(3, 42)
     torch.testing.assert_close(val[0]["image"], expected)
-
-
-def test_bcss_region_preserves_mask_at_saved_resolution(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The saved TIFF and store agree on labels, holes and boundary pixels."""
-    monkeypatch.syspath_prepend(
-        Path(__file__).parents[2] / "examples/training-pipelines"
-    )
-    convert_region = import_module("prepare_bcss").convert_region
-    mask = np.zeros((65, 71), dtype=np.uint8)
-    mask[:53, 3:62] = 1
-    mask[10:42, 13:48] = 2
-    mask[18:31, 19:32] = 0
-    mask[23, 25] = 7
-    name = "TCGA-A1-TEST-DX1_xmin10_ymin11"
-    source_file = name + "_MPP-0.2500.png"
-    rgb_path = tmp_path / source_file
-    mask_path = tmp_path / "mask.png"
-    Image.fromarray(np.repeat(mask[:, :, None], 3, axis=2)).save(rgb_path)
-    Image.fromarray(mask).save(mask_path)
-    (tmp_path / "images").mkdir()
-    (tmp_path / "annotations").mkdir()
-    labels = {1: "tumor", 2: "stroma", 7: "exclude"}
-    convert_region(rgb_path, mask_path, tmp_path, labels)
-
-    expected = mask[1::2, 1::2]
-    h, w = expected.shape
-    with closing(WSIReader.open(tmp_path / "images" / f"{name}.tif")) as reader:
-        assert tuple(reader.info.slide_dimensions) == (w, h)
-        np.testing.assert_allclose(reader.info.mpp, [0.5, 0.5])
-    with closing(SQLiteStore(tmp_path / "annotations" / f"{name}.db")) as store:
-        builder = training.MaskTargetBuilder(
-            class_property="class", class_mapping={v: k for k, v in labels.items()}
-        )
-        restored = builder.create_target(
-            store=store, patch_bounds=(0, 0, w, h), output_shape=(h, w)
-        )
-        assert {a.properties["code"] for a in store.values()} == set(labels)
-    np.testing.assert_array_equal(restored, expected)
 
 
 def test_bcss_split_keeps_held_out_sites_and_ignores_unlabelled_patches() -> None:

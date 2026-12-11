@@ -153,7 +153,7 @@ Shows how to train a patch classifier using the new training package in `tiatool
 
 ### 2. Training Breast Cancer Tissue Segmentation on BCSS ([02-training-slide-annotation-segmentation](./training-pipelines/02-training-slide-annotation-segmentation.ipynb))
 
-Trains a five-class U-Net on the BCSS breast cancer dataset using `SlideAnnotationPatchDataset`. The notebook downloads the [prepared BCSS archive](https://huggingface.co/datasets/TIACentre/TIAToolBox_Remote_Samples/blob/main/datasets/bcss_0.5mpp.zip), which contains 151 regions as 0.5 µm/pixel TIFFs with paired SQLite annotation stores. The notebook extracts patches at 1 µm/pixel, holds out six collection sites for validation, balances training patches and evaluates tiled predictions on a held-out region using Dice and IoU. The [sample preparation script](./training-pipelines/prepare_bcss.py) downloads and converts the original images and masks.
+Trains a five-class U-Net on the BCSS breast cancer dataset using `SlideAnnotationPatchDataset`. The notebook downloads the [prepared BCSS archive](https://huggingface.co/datasets/TIACentre/TIAToolBox_Remote_Samples/blob/main/datasets/bcss_0.5mpp.zip), which contains 151 regions as 0.5 µm/pixel TIFFs with paired SQLite annotation stores. The notebook extracts patches at 1 µm/pixel, holds out six collection sites for validation, balances training patches and evaluates tiled predictions on a held-out region using Dice and IoU.
 
 ### 3. Training KongNet on PanNuke ([03-training-kongnet-pannuke](./training-pipelines/03-training-kongnet-pannuke.ipynb))
 
