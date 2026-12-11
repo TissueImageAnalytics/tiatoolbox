@@ -20,7 +20,7 @@ Processes in the notebooks can be accelerated by using a GPU. Whether you are ru
 
 The examples directory includes general notebooks explaining different functionalities/modules incorporated in TIAToolbox. Most of these notebooks are written with less advanced users in mind—some familiarity with Python is assumed—but the capabilities they demonstrate are also useful to more advanced users.
 
-The examples directory contains two subdirectories: `full-pipelines` and `inference-pipelines`, which include examples of using TIAToolbox for training neural networks or inference of WSIs for high-level computational pathology applications, such as patient survival prediction and MSI status prediction from H&E whole slide images.
+The examples directory contains three subdirectories. `full-pipelines` and `inference-pipelines` include examples of using TIAToolbox for training neural networks or inference of WSIs for high-level computational pathology applications, such as patient survival prediction and MSI status prediction from H&E whole slide images. `training-pipelines` includes examples of training models with the `tiatoolbox.models.training` package.
 
 ## A) Examples of TIAToolbox Functionalities
 
@@ -107,6 +107,10 @@ Demonstrates the use of the TIAToolbox implementation of the [KongNet model](htt
 
 [![image](../docs/images/nucleus_detection_classification.png)](./12-nucleus-detection.ipynb)
 
+### 13. Nucleus Segmentation Post-processing with RankSEG ([13-rankseg-postprocessing](./13-rankseg-postprocessing.ipynb))
+
+Compare argmax and RankSEG decoding of the same MicroNet probability maps, without retraining. This notebook uses a CoNSeP-trained model on Kumar test images, retains TIAToolbox inference and instance postprocessing, and evaluates foreground Dice. It includes a visual comparison and an optional evaluation of all 14 test images.
+
 ## B) Examples of High-Level Analysis (Pipelines) Using TIAToolbox
 
 List of Jupyter notebooks demonstrating how to use TIAToolbox for high-level analysis in computational pathology.
@@ -132,3 +136,25 @@ Demonstrates how to use TIAToolbox to reproduce the ["SlideGraph+ method" ("Slid
 - Example notebook on using SlideGraph model for WSI inference: [slide-graph for inference](./inference-pipelines/slide-graph.ipynb)
 
 [![image](../docs/images/her2-prediction-example.png)](./inference-pipelines/slide-graph.ipynb)
+
+### 3. Prediction of Spatial Gene Expression from H&E Stained Whole Slide Images
+
+Demonstrates how to use [DeepSpot-M](https://huggingface.co/ratschlab/DeepSpotM) (["A multimodal foundation model for transcriptome-wide virtual spatial transcriptomics from histology" by Nonchev et al. (2026)](https://www.medrxiv.org/content/10.64898/2026.06.19.26356060v1)) to predict spatial gene expression across a whole slide image. DeepSpot-M maps each 224x224 H&E tile to transcriptome-wide expression with a LoRA-adapted Midnight backbone and a cross-attention gene decoder. Genes are represented as queryable embeddings rather than fixed output units, so one model covers a panel of about 19,000 genes and can be asked for genes it did not see during training. The notebook runs the model through the `DeepFeatureExtractor` engine, which writes an `(n_tiles, n_genes)` expression matrix together with the matching tile coordinates, and overlays the predicted expression of three marker genes back onto the slide. The weights are gated and released for non-commercial research use.
+
+[![image](../docs/images/deepspotm.png)](./inference-pipelines/deepspotm.ipynb)
+
+## C) Examples of Training Models Using TIAToolbox
+
+List of Jupyter notebooks demonstrating how to train models with the training package in `tiatoolbox.models.training` and use them with TIAToolbox's inference engines.
+
+### 1. Training Patch Classifiers from Per-Class Patch Folders ([01-training-patch-folder-classification](./training-pipelines/01-training-patch-folder-classification.ipynb))
+
+Shows how to train a patch classifier using the new training package in `tiatoolbox.models.training` for the folder-based classification setup, where each class corresponds to a subfolder of patches. The notebook covers dataset construction with the model's preprocessing, index-based splits with `split_indices`, explicit optimizer/scheduler setup, trainer configuration, checkpointing, resuming training from `last.ckpt`, and whole-slide inference with the model rebuilt by `load_trained_model`.
+
+### 2. Training Breast Cancer Tissue Segmentation on BCSS ([02-training-slide-annotation-segmentation](./training-pipelines/02-training-slide-annotation-segmentation.ipynb))
+
+Trains a five-class U-Net on the BCSS breast cancer dataset using `SlideAnnotationPatchDataset`. The notebook downloads the [prepared BCSS archive](https://huggingface.co/datasets/TIACentre/TIAToolBox_Remote_Samples/blob/main/datasets/bcss_0.5mpp.zip), which contains 151 regions as 0.5 µm/pixel TIFFs with paired SQLite annotation stores. The notebook extracts patches at 1 µm/pixel, holds out six collection sites for validation, balances training patches and evaluates tiled predictions on a held-out region using Dice and IoU.
+
+### 3. Training KongNet on PanNuke ([03-training-kongnet-pannuke](./training-pipelines/03-training-kongnet-pannuke.ipynb))
+
+Shows how to train a KongNet model, with its encoder initialised from ImageNet weights, on 2,001 patches sampled from PanNuke fold 2. The notebook downloads the prepared PNGs and paired TIAToolbox annotation stores from Hugging Face, builds mask, boundary and centroid targets for each of the five PanNuke classes, trains with a `StructuredDenseTask`, inspects patch-level predictions and instance post-processing, and segments nuclei in a whole-slide image with the model rebuilt by `load_trained_model`.

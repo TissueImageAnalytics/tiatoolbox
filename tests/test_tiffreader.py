@@ -11,6 +11,9 @@ import pytest
 from defusedxml import ElementTree
 from PIL import Image
 
+from tiatoolbox.wsicore.wsireader import base, tiff, virtual
+from tiatoolbox.wsicore.wsireader.factory import try_tiff
+
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
@@ -26,7 +29,7 @@ def test_ome_missing_instrument_ref(
 ) -> None:
     """Test that an OME-TIFF can be read without instrument reference."""
     sample = remote_sample("ome-brightfield-small-level-0")
-    wsi = wsireader.TIFFWSIReader(sample)
+    wsi = tiff.TIFFWSIReader(sample)
     assert wsi.info.objective_power == 20.0
     page = wsi.tiff.pages[0]
     description = page.description
@@ -52,7 +55,7 @@ def test_ome_missing_physicalsize(
 ) -> None:
     """Test that an OME-TIFF can be read without physical size."""
     sample = remote_sample("ome-brightfield-small-level-0")
-    wsi = wsireader.TIFFWSIReader(sample)
+    wsi = tiff.TIFFWSIReader(sample)
     page = wsi.tiff.pages[0]
     description = page.description
     tree = ElementTree.fromstring(description)
@@ -77,7 +80,7 @@ def test_ome_missing_physicalsizey(
 ) -> None:
     """Test that an OME-TIFF can be read without physical size."""
     sample = remote_sample("ome-brightfield-small-level-0")
-    wsi = wsireader.TIFFWSIReader(sample)
+    wsi = tiff.TIFFWSIReader(sample)
     page = wsi.tiff.pages[0]
     description = page.description
     tree = ElementTree.fromstring(description)
@@ -101,7 +104,7 @@ def test_tiffreader_non_tiled_metadata(
 ) -> None:
     """Test that fetching metadata for non-tiled TIFF works."""
     sample = remote_sample("ome-brightfield-small-level-0")
-    wsi = wsireader.TIFFWSIReader(sample)
+    wsi = tiff.TIFFWSIReader(sample)
     monkeypatch.setattr(wsi.tiff, "is_ome", False)
     monkeypatch.setattr(
         wsi.tiff.pages[0].__class__,
@@ -144,17 +147,28 @@ def test_tiffreader_fallback_to_virtual(
             error_msg = "Unsupported TIFF WSI format"
             raise ValueError(error_msg)
 
-    monkeypatch.setattr(wsireader, "TIFFWSIReader", DummyTIFFWSIReader)
+    def raise_unsupported(*args, **kwargs) -> None:  # noqa: ARG001, ANN002, ANN003
+        """Help raise unsupported TIFF formats error."""
+        msg = "Unsupported TIFF WSI format"
+        raise ValueError(msg)
+
+    monkeypatch.setattr(
+        wsireader.base,
+        "_handle_tiff_wsi",
+        raise_unsupported,
+    )
+
+    monkeypatch.setattr(wsireader.tiff, "TIFFWSIReader", DummyTIFFWSIReader)
 
     dummy_file = track_tmp_path / "dummy.tiff"
     dummy_img = np.zeros((10, 10, 3), dtype=np.uint8)
     cv2.imwrite(str(dummy_file), dummy_img)
 
-    reader = wsireader.WSIReader.try_tiff(dummy_file, ".tiff", None, None, None)
-    assert isinstance(reader, wsireader.VirtualWSIReader)
+    reader = try_tiff(dummy_file, ".tiff", None, None, None)
+    assert isinstance(reader, virtual.VirtualWSIReader)
 
 
-def test_try_tiff_raises_other_valueerror(
+def test_try_tiff_raises_other_value_error(
     monkeypatch: pytest.MonkeyPatch, track_tmp_path: Path
 ) -> None:
     """Test try_tiff raises ValueError if not an unsupported TIFF format."""
@@ -162,7 +176,7 @@ def test_try_tiff_raises_other_valueerror(
     Image.new("RGB", (10, 10), color="white").save(tiff_path)
 
     # Patch TIFFWSIReader to raise a different ValueError
-    def raise_other_valueerror(*args: object, **kwargs: object) -> None:
+    def raise_other_value_error(*args: object, **kwargs: object) -> None:
         """Raise a ValueError emulating a non-unsupported TIFF error.
 
         This helper is patched in tests to ensure that `WSIReader.try_tiff`
@@ -174,10 +188,14 @@ def test_try_tiff_raises_other_valueerror(
         msg = "Some other TIFF error"
         raise ValueError(msg)
 
-    monkeypatch.setattr(wsireader.base, "TIFFWSIReader", raise_other_valueerror)
+    monkeypatch.setattr(
+        base,
+        "_handle_tiff_wsi",
+        raise_other_value_error,
+    )
 
     with pytest.raises(ValueError, match="Some other TIFF error"):
-        wsireader.WSIReader.try_tiff(
+        try_tiff(
             input_path=tiff_path,
             last_suffix=".tiff",
             mpp=(0.5, 0.5),
@@ -623,7 +641,7 @@ def test_handle_tiff_wsi_returns_tiff_reader(
 
     # Patch TIFFWSIReader.__init__ to bypass internal checks
     with patch(
-        "tiatoolbox.wsicore.wsireader.base.TIFFWSIReader.__init__", return_value=None
+        "tiatoolbox.wsicore.wsireader.tiff.TIFFWSIReader.__init__", return_value=None
     ):
         reader = wsireader.base._handle_tiff_wsi(
             input_path=tiff_path,
@@ -656,14 +674,16 @@ def test_handle_tiff_wsi_openslide_error(
     )
 
     # Patch OpenSlideWSIReader to raise OpenSlideError
-    monkeypatch.setattr(wsireader.base, "OpenSlideWSIReader", raise_openslide_error)
+    monkeypatch.setattr(
+        wsireader.openslide, "OpenSlideWSIReader", raise_openslide_error
+    )
 
     # Patch is_tiled_tiff to return True so fallback to TIFFWSIReader is triggered
     monkeypatch.setattr(wsireader.base, "is_tiled_tiff", lambda _: True)
 
     # Patch TIFFWSIReader.__init__ to bypass internal checks
     with patch(
-        "tiatoolbox.wsicore.wsireader.base.TIFFWSIReader.__init__", return_value=None
+        "tiatoolbox.wsicore.wsireader.tiff.TIFFWSIReader.__init__", return_value=None
     ):
         result = wsireader.base._handle_tiff_wsi(
             input_path=tiff_path,
@@ -684,11 +704,13 @@ def test_handle_tiff_wsi_openslide_success(
 
     # Patch detect_format to return a valid format
     monkeypatch.setattr(
-        wsireader.base.openslide.OpenSlide, "detect_format", lambda _: "SVS"
+        wsireader.openslide.openslide.OpenSlide, "detect_format", lambda _: "SVS"
     )
 
     # Patch OpenSlideWSIReader.__init__ to bypass actual init logic
-    with patch.object(wsireader.base.OpenSlideWSIReader, "__init__", return_value=None):
+    with patch.object(
+        wsireader.openslide.OpenSlideWSIReader, "__init__", return_value=None
+    ):
         result = wsireader._handle_tiff_wsi(
             input_path=tiff_path,
             mpp=(0.5, 0.5),

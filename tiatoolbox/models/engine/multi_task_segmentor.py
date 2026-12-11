@@ -120,7 +120,7 @@ import shutil
 import uuid
 from collections import deque
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Unpack
 
 import dask.array as da
 import numpy as np
@@ -135,11 +135,11 @@ from shapely.geometry import mapping
 from shapely.geometry import shape as feature2geometry
 from shapely.strtree import STRtree
 from tqdm.auto import tqdm
-from typing_extensions import Unpack
 
 from tiatoolbox import logger
 from tiatoolbox.annotation import SQLiteStore
 from tiatoolbox.annotation.storage import Annotation
+from tiatoolbox.models.architecture.utils import eval_model_if_nn_module
 from tiatoolbox.tools.patchextraction import PatchExtractor
 from tiatoolbox.utils.misc import (
     create_smart_array,
@@ -417,6 +417,9 @@ class MultiTaskSegmentor(SemanticSegmentor):
         keys = ["probabilities"]
         coordinates = []
 
+        # Set inference mode once here; infer_batch no longer calls
+        # model.eval() internally (needed for Monte Carlo Dropout wrappers).
+        self.model = eval_model_if_nn_module(model=self.model)
         # Expected number of outputs from the model
         infer_batch = self._get_model_attr("infer_batch")
         batch_output = infer_batch(
@@ -592,6 +595,9 @@ class MultiTaskSegmentor(SemanticSegmentor):
             disable=not self.verbose,
         )
 
+        # Set inference mode once here; infer_batch no longer calls
+        # model.eval() internally (needed for Monte Carlo Dropout wrappers).
+        self.model = eval_model_if_nn_module(model=self.model)
         # Expected number of outputs from the model
         infer_batch = self._get_model_attr("infer_batch")
         batch_output = infer_batch(
@@ -2749,6 +2755,7 @@ def _calculate_probabilities(
         save_path=save_path,
         memory_threshold=memory_threshold,
         output_shape=output_shape,
+        verbose=verbose,
     )
 
 

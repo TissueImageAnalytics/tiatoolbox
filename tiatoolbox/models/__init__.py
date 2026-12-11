@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from . import architecture, dataset, engine, models_abc
+from . import architecture, dataset, engine, models_abc, training
+from .architecture.deepspotm import DeepSpotM
 from .architecture.hovernet import HoVerNet
 from .architecture.hovernetplus import HoVerNetPlus
 from .architecture.idars import IDaRS
 from .architecture.mapde import MapDe
 from .architecture.micronet import MicroNet
 from .architecture.nuclick import NuClick
+from .architecture.onnx_model import ONNXModel
 from .architecture.sam import SAM
 from .architecture.sccnn import SCCNN
 from .dataset import PatchDataset, WSIPatchDataset
@@ -30,6 +32,7 @@ __all__ = [
     "SAM",
     "SCCNN",
     "DeepFeatureExtractor",
+    "DeepSpotM",
     "HoVerNet",
     "HoVerNetPlus",
     "IDaRS",
@@ -43,6 +46,7 @@ __all__ = [
     "NuClick",
     "NucleusDetector",
     "NucleusInstanceSegmentor",
+    "ONNXModel",
     "PatchDataset",
     "PatchPredictor",
     "PromptSegmentor",
@@ -52,4 +56,5 @@ __all__ = [
     "dataset",
     "engine",
     "models_abc",
+    "training",
 ]
