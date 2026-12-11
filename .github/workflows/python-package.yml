@@ -123,20 +123,15 @@ jobs:
     - name: Install build dependencies
       run: |
         sudo apt-get update
-        sudo apt-get install -y libopenslide-dev libopenjp2-7 patchelf
+        sudo apt-get install -y libopenslide-dev libopenjp2-7
         python -m pip install --upgrade pip
         pip install uv
         uv pip install --system torch torchvision --index-url https://download.pytorch.org/whl/cpu
         uv pip install --system build auditwheel twine
 
-    - name: Build and repair package
+    - name: Build and verify package
       run: |
         python -m build --sdist
-        # Repair Linux binary wheel into a PyPI-compatible manylinux wheel if generated
-        if ls dist/*-linux_x86_64.whl 1> /dev/null 2>&1; then
-          auditwheel repair dist/*-linux_x86_64.whl -w dist/
-          rm -f dist/*-linux_x86_64.whl
-        fi
         twine check dist/*
 
     - name: Publish package to Test PyPI
