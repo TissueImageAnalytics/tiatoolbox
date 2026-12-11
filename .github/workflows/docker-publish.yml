@@ -6,10 +6,24 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: TissueImageAnalytics/tiatoolbox
   image: ghcr.io/tissueimageanalytics/tiatoolbox
-  TOOLBOX_VER: 2.2.1
 
 jobs:
+  get-version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read_toml.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract version from pyproject.toml
+        id: read_toml
+        run: |
+          VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
   build-and-push-image:
+    needs: get-version
     runs-on: ubuntu-latest
     strategy:
       fail-fast: true
@@ -53,7 +67,7 @@ jobs:
           pull: true
           push: true
           build-args: |
-            TOOLBOX_VER=${{ env.TOOLBOX_VER }}
+            TOOLBOX_VER=${{ needs.get-version.outputs.version }}
           tags: |
-            ${{ env.image }}:${{ env.TOOLBOX_VER }}-${{ matrix.mtag }}
+            ${{ env.image }}:${{ needs.get-version.outputs.version }}-${{ matrix.mtag }}
             ${{ matrix.is_latest && format('{0}:latest', env.image) || '' }}
