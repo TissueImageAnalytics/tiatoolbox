@@ -116,8 +116,8 @@ jobs:
         uv pip install --system torch torchvision --index-url https://download.pytorch.org/whl/cpu
         uv pip install --system -e .
         uv pip install --system build
-    - name: Build package
-      run: python -m build
+    - name: Build source package
+      run: python -m build --sdist
 
     - name: Publish package to Test PyPI
       uses: pypa/gh-action-pypi-publish@release/v1
