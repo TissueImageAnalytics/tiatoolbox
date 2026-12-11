@@ -127,6 +127,15 @@ class TIFFWSIReader(WSIReader):
 
         self.tiff_reader_delegate = TIFFWSIReaderDelegate(self, self.level_arrays)
 
+    def close(self: TIFFWSIReader) -> None:
+        """Close the zarr stores and TIFF file opened for this slide."""
+        if (handle := getattr(self, "_zarr_cache", None)) is not None:
+            handle.close()
+        if (handle := getattr(self, "_zarr_store", None)) is not None:
+            handle.close()
+        if (handle := getattr(self, "tiff", None)) is not None:
+            handle.close()
+
     def _get_colors_from_meta(self: TIFFWSIReader) -> None:
         """Get colors from metadata if they exist."""
         if not isinstance(self.post_proc, postproc_defs.MultichannelToRGB):
