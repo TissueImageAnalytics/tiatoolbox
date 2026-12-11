@@ -1,6 +1,6 @@
 [project]
 name = "tiatoolbox"
-version = "2.2.0"
+version = "2.2.1"
 description = "Computational pathology toolbox developed by TIA Centre."
 readme = "README.md"
 license = { text = "BSD-3-Clause" }
@@ -148,12 +148,9 @@ torchvision = [
   ]
   build-backend = "setuptools.build_meta"
 
-[tool.distutils.bdist_wheel]
-  universal = true
-
 [tool.poetry]
 name = "TIA-Centre"  # uv does not accept space in name
-version = "2.2.0"
+version = "2.2.1"
 description = "test"
 authors = ["TIA Centre <TIA@warwick.ac.uk>"]
 
