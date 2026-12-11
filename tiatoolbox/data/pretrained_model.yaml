@@ -2132,3 +2132,44 @@ KongNet_Det_MIDOG_1:
             patch_output_shape: [512, 512]
             stride_shape: [492, 492]
             save_resolution: {'units': 'baseline', 'resolution': 1.0}
+
+efficientunet-tissue_mask:
+    hf_repo_id: TIACentre/TIAToolbox_pretrained_weights
+    architecture:
+        class: efficientunet_tissue_mask_model.EfficientUNetTissueMaskModel
+        kwargs:
+            num_classes: 1
+            threshold: 0.95
+            class_dict: {
+                0: "Background",
+                1: "Tissue",
+            }
+    ioconfig:
+        class: io_config.IOSegmentorConfig
+        kwargs:
+            input_resolutions:
+                - {'units': 'mpp', 'resolution': 8.0}
+            output_resolutions:
+                - {'units': 'mpp', 'resolution': 8.0}
+            patch_input_shape: [512, 512]
+            patch_output_shape: [512, 512]
+            stride_shape: [480, 480]
+            save_resolution: {'units': 'mpp', 'resolution': 8.0}
+            ignore_index: 0
+c-lite:
+    hf_repo_id: TIACentre/TIAToolbox_pretrained_weights
+    catalog:
+        description: >
+            Lightweight foundation model that extracts cell-level features (CLS token embeddings) from 64x64 cell-centred crops in H&E images across different cancer types.
+        tissue_type:
+            - agnostic
+    architecture:
+        class: clite.CLiTE
+        kwargs:
+            feature_mode: cls
+    ioconfig:
+        class: io_config.IOPatchPredictorConfig
+        kwargs:
+            patch_input_shape: [64, 64]
+            stride_shape: [64, 64]
+            input_resolutions: [{"resolution": 0.5, "units": "mpp"}]
