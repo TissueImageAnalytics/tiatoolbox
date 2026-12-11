@@ -67,10 +67,6 @@ class AnnotationStoreReader(WSIReader):
     ) -> None:
         """Initialize :class:`AnnotationStoreReader`."""
         super().__init__(store, post_proc=post_proc, **kwargs)
-        self.store = (
-            SQLiteStore(Path(store)) if isinstance(store, (str, Path)) else store
-        )
-        self.base_wsi = WSIReader.open(base_wsi) if base_wsi is not None else None
         # Resources opened here from paths are released by ``close``.
         self._opened: list[AnnotationStore | WSIReader] = []
         if isinstance(store, (str, Path)):
