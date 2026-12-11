@@ -8,7 +8,7 @@ permissions:
 
 on:
   push:
-    branches: [ develop, master, main, pre-release ]
+    branches: [ develop, master, main ]
     tags: v*
   pull_request:
     branches: [ develop, pre-release, master, main ]
@@ -58,7 +58,9 @@ jobs:
         python -c "import openslide; print('OpenSlide %s' % openslide.__version__)"
 
     - name: Lint with ruff
-      run: ruff check .
+      run: |
+          # stop the build if there are Python syntax errors or undefined names
+          ruff check .
 
     - name: Test with pytest
       run: |
@@ -124,11 +126,12 @@ jobs:
         sudo apt-get install -y libopenslide-dev libopenjp2-7 patchelf
         python -m pip install --upgrade pip
         pip install uv
+        uv pip install --system torch torchvision --index-url https://download.pytorch.org/whl/cpu
         uv pip install --system build auditwheel twine
 
     - name: Build and repair package
       run: |
-        python -m build
+        python -m build --sdist
         # Repair Linux binary wheel into a PyPI-compatible manylinux wheel if generated
         if ls dist/*-linux_x86_64.whl 1> /dev/null 2>&1; then
           auditwheel repair dist/*-linux_x86_64.whl -w dist/
