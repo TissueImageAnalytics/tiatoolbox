@@ -1,5 +1,46 @@
 # History
 
+## TIAToolbox v2.2.0 (2026-12-11)
+
+### ✨ Major Updates and Feature Improvements
+
+- Add model training API to the TIAToolbox (#1178)
+  - Assumes annotations are provided as `AnnotationStore`
+  - Saves models in TIAToolbox format with config, which allows to run these models using TIAToolbox engines.
+  - Add model training examples for patch classification, semantic segmentation and nucleus detection & classification.
+- Add DeepSpot-M model (H&E → virtual spatial transcriptomics) (#1103), thanks to @KalinNonchev
+- Add SegFormer Architecture (#1085)
+- Add MC-Dropout Uncertainty Estimation for Patch Classification (#1104), thanks to @Pier45
+- Add a RankSEG post-processing example notebook (#1175), thanks to @statmlben
+- Add Virchow2 distilled model configs (#1131)
+
+### 🧪 Experimental Features
+
+- Introduces `OpenLayers` based interface (#1115)
+  - Try `tiatoolbox visualize-beta --base-path /path/to/slides`
+- Add `rust` based implementation of `contrast_enhancer` (#1174)
+
+### ⚠️ API Changes
+
+- Python requirement updated → >=3.12, \<3.15
+- Refactor `wsireader` for better readability
+
+### 🐞 Bug Fixes and Other Changes
+
+- Fix `readthedocs` build (#1113)
+- Fix `imresize` Interpolation When Only output_size Is Given (#1173), thanks to @ww-6
+- Fix `PointsPatchExtractor` x-offset for non-square patches (#1190), thanks to @chenyangsu
+- Add ONNX-based ModelABC wrapper for PatchPredictor (#1188), thanks to @eliem08
+- Update Catalog Information with description and tissue type (#1106)
+
+### 🛠️ Development-Related Changes
+
+- Add `uv` workflows (#1058)
+- Optimize tests for CI runs
+- Upgrade wsidicom>=0.36.1 (#1153)
+
+______________________________________________________________________
+
 ## TIAToolbox v2.1.3 (2026-07-21)
 
 ### 🐞 Bug Fixes and Other Changes
