@@ -15,7 +15,6 @@ on:
 
 jobs:
   build:
-
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -24,27 +23,30 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+
     - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v4
+      uses: actions/setup-python@v5
       with:
         python-version: ${{ matrix.python-version }}
+
     - name: Install dependencies
       run: |
-        sudo apt update
+        sudo apt-get update
         sudo apt-get install -y libopenjp2-7 libopenjp2-tools
         python -m pip install --upgrade pip
-        python -m pip install ruff==0.17.3 pytest pytest-cov pytest-runner
-        pip install uv
+        python -m pip install ruff==0.17.3 pytest pytest-cov uv
         uv pip install --system torch torchvision --index-url https://download.pytorch.org/whl/cpu
         uv pip install --system -e .
+
     - name: Cache tiatoolbox static assets
       uses: actions/cache@v4
       with:
         key: tiatoolbox-home-static
         path: ~/.tiatoolbox
+
     - name: Print Version Information
       run: |
-        echo "---SQlite---"
+        echo "---SQLite---"
         sqlite3 --version
         sqlite3 ":memory:" -list ".output stdout" "pragma compile_options" ".exit"
         echo "---OpenJPEG---"
@@ -54,10 +56,12 @@ jobs:
         python -c "import sqlite3; print('SQLite %s' % sqlite3.sqlite_version)"
         python -c "import numpy; print('Numpy %s' % numpy.__version__)"
         python -c "import openslide; print('OpenSlide %s' % openslide.__version__)"
+
     - name: Lint with ruff
       run: |
-        # stop the build if there are Python syntax errors or undefined names
-        ruff check .
+          # stop the build if there are Python syntax errors or undefined names
+          ruff check .
+
     - name: Test with pytest
       run: |
         pytest --basetemp={envtmpdir} \
@@ -65,10 +69,11 @@ jobs:
            --capture=sys \
            --durations=10 --durations-min=1.0 \
            --maxfail=1
+
     - name: Report test coverage to Codecov
       uses: codecov/codecov-action@v4
       env:
-          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+        CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
       with:
         files: coverage.xml
         fail_ci_if_error: false
@@ -81,8 +86,10 @@ jobs:
         coverage-file: coverage.xml
         dsn: ${{ secrets.DEEPSOURCE_DSN }}
         fail-ci-on-error: false
+
     - name: List tiatoolbox contents
       run: ls -lahR ~/.tiatoolbox
+
     - name: Delete Hugging Face cache for large models
       run: |
         find ~/.tiatoolbox/models -type f -size +250M -exec bash -c '
@@ -97,29 +104,41 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: build
-    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/pre-release' || startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      github.event_name == 'pull_request' ||
+      github.ref == 'refs/heads/master' ||
+      github.ref == 'refs/heads/main' ||
+      github.ref == 'refs/heads/pre-release' ||
+      startsWith(github.ref, 'refs/tags/v')
 
     steps:
     - uses: actions/checkout@v4
 
     - name: Set up Python 3.12
-      uses: actions/setup-python@v4
+      uses: actions/setup-python@v5
       with:
         python-version: '3.12'
         cache: 'pip'
 
-    - name: Install dependencies
+    - name: Install build dependencies
       run: |
+        sudo apt-get update
         sudo apt-get install -y libopenslide-dev libopenjp2-7
         python -m pip install --upgrade pip
         pip install uv
         uv pip install --system torch torchvision --index-url https://download.pytorch.org/whl/cpu
-        uv pip install --system -e .
-        uv pip install --system build
-    - name: Build package
-      run: python -m build
+        uv pip install --system build auditwheel twine
+
+    - name: Build and verify package
+      run: |
+        python -m build --sdist
+        twine check dist/*
 
     - name: Publish package to Test PyPI
+      # Skip upload on PRs from forks since secrets are unavailable
+      if: >-
+        github.event_name != 'pull_request' ||
+        github.event.pull_request.head.repo.full_name == github.repository
       uses: pypa/gh-action-pypi-publish@release/v1
       with:
         user: __token__

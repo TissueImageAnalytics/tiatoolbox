@@ -66,6 +66,7 @@ from tiatoolbox.wsicore.wsireader import (
     transformed,
     virtual,
 )
+from tiatoolbox.wsicore.wsireader.base import _as_ndarray_proc
 from tiatoolbox.wsicore.wsireader.detection import is_valid_zarr_fsspec
 from tiatoolbox.wsicore.wsireader.factory import (
     _handle_special_cases,
@@ -2266,7 +2267,7 @@ def test_ngff_s3() -> None:
 
 def test_store_reader_no_info(track_tmp_path: Path) -> None:
     """Test AnnotationStoreReader with no info."""
-    SQLiteStore(track_tmp_path / "store.db")
+    SQLiteStore(track_tmp_path / "store.db").close()
     with pytest.raises(ValueError, match="No metadata found"):
         AnnotationStoreReader(track_tmp_path / "store.db")
 
@@ -2275,10 +2276,10 @@ def test_store_reader_explicit_info(
     remote_sample: Callable, track_tmp_path: Path
 ) -> None:
     """Test AnnotationStoreReader with explicit info."""
-    SQLiteStore(track_tmp_path / "store.db")
+    SQLiteStore(track_tmp_path / "store.db").close()
     wsi_reader = WSIReader.open(remote_sample("svs-1-small"))
-    reader = AnnotationStoreReader(track_tmp_path / "store.db", wsi_reader.info)
-    assert reader._info().as_dict() == wsi_reader.info.as_dict()
+    with AnnotationStoreReader(track_tmp_path / "store.db", wsi_reader.info) as reader:
+        assert reader._info().as_dict() == wsi_reader.info.as_dict()
 
 
 def test_store_reader_from_store(remote_sample: Callable) -> None:
@@ -2286,6 +2287,48 @@ def test_store_reader_from_store(remote_sample: Callable) -> None:
     store = SQLiteStore(remote_sample("annotation_store_svs_1"))
     reader = AnnotationStoreReader(store)
     assert isinstance(reader.store, SQLiteStore)
+
+
+def test_store_reader_closes_only_what_it_opens(
+    track_tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The reader closes a store it opened from a path, never a caller's store."""
+    info = WSIMeta(slide_dimensions=(64, 64), axes="YXS")
+    store_path = track_tmp_path / "store.db"
+    SQLiteStore(store_path).close()
+
+    with AnnotationStoreReader(store_path, info) as reader:
+        assert reader.store.cons
+    assert not reader.store.cons
+
+    store = SQLiteStore(store_path)
+    with AnnotationStoreReader(store, info):
+        pass
+    assert store.cons
+    store.close()
+
+    # A store opened before a failed construction is closed too.
+    bad_meta_path = track_tmp_path / "bad_meta.db"
+    bad_meta_store = SQLiteStore(bad_meta_path)
+    bad_meta_store.metadata["wsi_meta"] = {"slide_dimensions": [64, 64]}
+    bad_meta_store.close()
+    opened: list[SQLiteStore] = []
+
+    class TrackedStore(SQLiteStore):
+        """SQLiteStore that records each instance for cleanup checks."""
+
+        def __init__(self, path: Path) -> None:
+            super().__init__(path)
+            opened.append(self)
+
+    monkeypatch.setattr(wsireader.annotation_store, "SQLiteStore", TrackedStore)
+    with pytest.raises(ValueError, match="No metadata found"):
+        AnnotationStoreReader(store_path)
+    assert not opened[0].cons
+
+    with pytest.raises(TypeError, match="Stored wsi_meta must be a JSON string"):
+        AnnotationStoreReader(bad_meta_path)
+    assert not opened[1].cons
 
 
 def test_store_reader_base_wsi_str(remote_sample: Callable) -> None:
@@ -2323,11 +2366,11 @@ def test_store_reader_alpha(remote_sample: Callable) -> None:
 
 def test_store_reader_no_types(track_tmp_path: Path, remote_sample: Callable) -> None:
     """Test AnnotationStoreReader with no types."""
-    SQLiteStore(track_tmp_path / "store.db")
+    SQLiteStore(track_tmp_path / "store.db").close()
     wsi_reader = WSIReader.open(remote_sample("svs-1-small"))
-    reader = AnnotationStoreReader(track_tmp_path / "store.db", wsi_reader.info)
-    # shouldn't try to color by type if not present
-    assert reader.renderer.score_prop is None
+    with AnnotationStoreReader(track_tmp_path / "store.db", wsi_reader.info) as reader:
+        # shouldn't try to color by type if not present
+        assert reader.renderer.score_prop is None
 
 
 def test_store_reader_rejects_non_sqlite_store() -> None:
@@ -2344,6 +2387,7 @@ def test_store_reader_rejects_non_string_wsi_meta(track_tmp_path: Path) -> None:
     store.metadata["wsi_meta"] = {"slide_dimensions": [1, 1]}
     with pytest.raises(TypeError, match="Stored wsi_meta must be a JSON string"):
         AnnotationStoreReader(store)
+    store.close()
 
 
 def test_store_reader_info_from_base(
@@ -2355,13 +2399,13 @@ def test_store_reader_info_from_base(
     from a provided base_wsi if the store has no wsi metadata.
 
     """
-    SQLiteStore(track_tmp_path / "store.db")
+    SQLiteStore(track_tmp_path / "store.db").close()
     wsi_reader = WSIReader.open(remote_sample("svs-1-small"))
-    store_reader = AnnotationStoreReader(
+    with AnnotationStoreReader(
         track_tmp_path / "store.db", base_wsi=wsi_reader
-    )
-    # the store reader should have the same metadata as the base wsi
-    assert store_reader.info.mpp[0] == wsi_reader.info.mpp[0]
+    ) as store_reader:
+        # the store reader should have the same metadata as the base wsi
+        assert store_reader.info.mpp[0] == wsi_reader.info.mpp[0]
 
 
 def test_ngff_zattrs_non_micrometer_scale_mpp(
@@ -3616,6 +3660,13 @@ def test_wsireader_find_tile_params_edge_cases(sample_svs: Path) -> None:
     with pytest.raises(ValueError, match="integer multiple"):
         wsi._find_tile_params(3.7)
 
+    # Missing objective power cannot determine tile parameters
+    _info = deepcopy(wsi.info)
+    _info.objective_power = None
+    wsi._m_info = _info
+    with pytest.raises(ValueError, match="without objective power"):
+        wsi._find_tile_params(5)
+
 
 def test_wsireader_check_unit_conversion_integrity_edge_cases() -> None:
     """Test _check_unit_conversion_integrity with various inputs."""
@@ -3650,6 +3701,36 @@ def test_wsireader_prepare_output_dict_edge_cases(sample_svs: Path) -> None:
     result = wsi._prepare_output_dict("mpp", 0.5, (0.25, 0.25), 40.0)
     assert "mpp" in result
     assert np.array_equal(result["mpp"], np.array([0.5, 0.5]))
+
+    # mpp path with no baseline power skips power conversion
+    result = wsi._prepare_output_dict("mpp", 0.5, (0.25, 0.25), None)
+    assert result["power"] is None
+    assert result["baseline"] == pytest.approx(0.5)
+
+    # when baseline metadata is missing
+    with pytest.raises(ValueError, match="Missing 'mpp'"):
+        wsi._prepare_output_dict("mpp", 0.5, None, 40.0)
+    with pytest.raises(ValueError, match="Missing 'objective_power'"):
+        wsi._prepare_output_dict("power", 20.0, (0.25, 0.25), None)
+
+
+def test_as_ndarray_proc_requires_callable() -> None:
+    """Test _as_ndarray_proc rejects non-callable values."""
+
+    def identity(x: np.ndarray) -> np.ndarray:
+        """Identity post-processor."""
+        return x
+
+    assert _as_ndarray_proc(identity) is identity
+    with pytest.raises(TypeError, match="Expected a callable post-processor"):
+        _as_ndarray_proc(123)
+
+
+def test_wsireader_meta_file_path_virtual() -> None:
+    """Test meta_file_path for VirtualWSIReader with array input."""
+    wsi = VirtualWSIReader(np.ones((8, 8, 3), dtype=np.uint8))
+    assert wsi.input_path is None
+    assert wsi.meta_file_path is None
 
 
 def test_arrayview_edge_cases() -> None:
@@ -4029,6 +4110,13 @@ def test_tiffwsireader_get_colors_from_meta_edge_cases(sample_ome_tiff: Path) ->
     assert wsi._get_colors_from_meta() is None
     assert pp.__dict__ == before
 
+    # Missing Description / raw metadata returns early
+    wsi._m_info = SimpleNamespace(raw=None)
+    assert wsi._get_colors_from_meta() is None
+    wsi._m_info = SimpleNamespace(raw={})
+    assert wsi._get_colors_from_meta() is None
+    assert pp.__dict__ == before
+
 
 def test_wsireader_save_tiles_edge_cases(
     sample_svs: Path, track_tmp_path: Path
@@ -4048,6 +4136,16 @@ def test_wsireader_save_tiles_edge_cases(
     # Check that PNG files were created
     output_dir = track_tmp_path / "test_png_tiles" / wsi.input_path.name
     assert any(f.suffix == ".png" for f in output_dir.iterdir())
+
+    # Array-backed virtual readers have no file path
+    virtual_wsi = VirtualWSIReader(np.ones((8, 8, 3), dtype=np.uint8))
+    with pytest.raises(ValueError, match="without a file path input"):
+        virtual_wsi.save_tiles(
+            output_dir=str(track_tmp_path / "test_virtual_tiles"),
+            tile_objective_value=5,
+            tile_read_size=(4, 4),
+            verbose=False,
+        )
 
 
 def test_wsireader_tissue_mask_edge_cases(sample_svs: Path) -> None:

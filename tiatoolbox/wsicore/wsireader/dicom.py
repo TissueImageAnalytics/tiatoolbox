@@ -12,6 +12,7 @@ from tiatoolbox.wsicore.wsimeta import WSIMeta
 from .base import WSIReader
 
 if TYPE_CHECKING:  # pragma: no cover
+    from collections.abc import Sequence
     from numbers import Number
     from pathlib import Path
 
@@ -24,6 +25,10 @@ class DICOMWSIReader(WSIReader):
     """Define DICOM WSI Reader."""
 
     wsidicom = None
+
+    def close(self: DICOMWSIReader) -> None:
+        """Close the DICOM files opened for this slide."""
+        self.wsi.close()
 
     def __init__(
         self: DICOMWSIReader,
@@ -68,7 +73,10 @@ class DICOMWSIReader(WSIReader):
         dataset = self.wsi.levels.base_level.datasets[0]
         # Get pixel spacing in mm from DICOM file and convert to um/px (mpp)
         mm_per_pixel = dataset.pixel_spacing
-        mpp = (mm_per_pixel.width * 1e3, mm_per_pixel.height * 1e3)
+        mpp: float | Sequence[float] | np.ndarray | None = (
+            mm_per_pixel.width * 1e3,
+            mm_per_pixel.height * 1e3,
+        )
 
         objective_power = None
         ops_seq = getattr(dataset, "_optical_path_sequence", None)
@@ -93,7 +101,7 @@ class DICOMWSIReader(WSIReader):
             objective_power=objective_power,
             level_count=len(level_dimensions),
             vendor=vendor,
-            file_path=self.input_path,
+            file_path=self.meta_file_path,
         )
 
     def read_rect(

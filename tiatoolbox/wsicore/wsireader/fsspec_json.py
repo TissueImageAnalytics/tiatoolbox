@@ -100,6 +100,13 @@ class FsspecJsonWSIReader(WSIReader):
         )
         self.tiff_reader_delegate = TIFFWSIReaderDelegate(self, self.level_arrays)
 
+    def close(self: FsspecJsonWSIReader) -> None:
+        """Close the zarr stores opened for this slide."""
+        if (handle := getattr(self, "_zarr_cache", None)) is not None:
+            handle.close()
+        if (handle := getattr(self, "_zarr_store", None)) is not None:
+            handle.close()
+
     def __set_axes(self) -> None:  # pragma: no cover
         """Loads axes from the JSON file.
 
@@ -173,7 +180,7 @@ class FsspecJsonWSIReader(WSIReader):
         filetype_params["objective_power"] = objective_power
 
         return WSIMeta(
-            file_path=self.input_path,
+            file_path=self.meta_file_path,
             slide_dimensions=slide_dimensions,
             axes=self._axes,
             level_count=level_count,

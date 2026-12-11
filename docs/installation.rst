@@ -10,6 +10,8 @@ Prerequisites
 
 The prerequisites for TIAToolbox installation are OpenSlide binaries and OpenJPEG version 2.3.0 or above. Please follow the instructions below to install the prerequisite software according to your platform.
 
+The `Rust <https://rust-lang.org/tools/install/>`_ compiler is optional but recommended when installing from source. If it is available, faster Rust implementations of some utilities are built; otherwise TIAToolbox falls back to slower NumPy implementations.
+
 Linux (Ubuntu)
 --------------
 
@@ -18,6 +20,7 @@ On Linux, the prerequisite software can be installed using the following command
 .. code-block:: console
 
     $ apt-get -y install libopenjp2-7-dev libopenjp2-tools sqlite3 libsqlite3-0
+    $ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh  # optional: Rust compiler
 
 The same command is used when working on the Colab or Kaggle platforms. When working on Google Colab, the following packages should be removed **before** installing TIAToolbox, as they conflict and may produce an error message:
 
@@ -33,6 +36,13 @@ On Windows, ``OpenJPEG`` and ``SQLite`` can be installed using the following ``c
 .. code-block:: console
 
     C:\> conda install -c conda-forge openjpeg sqlite
+
+Rust compiler (optional)
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+In order to use the Rust modules in TIAToolbox, you will need to install a Rust runtime. Follow the instructions on the `Rust install <https://rust-lang.org/tools/install/>`_ page to download and install the Rust compiler.
+
+If a Rust runtime is not installed, the corresponding Rust module will fall back to its Python implementation and will show a warning in the console.
 
 macOS
 -----
@@ -55,6 +65,13 @@ MacPorts
 .. code-block:: console
 
     $ port install openjpeg sqlite
+
+Rust compiler (optional)
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. code-block:: console
+
+    $ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 
 Installing Stable Release
 =========================
@@ -197,7 +214,9 @@ Once you have a copy of the source, you can install it with:
 
 .. code-block:: console
 
-    $ python setup.py install
+    $ pip install .
+
+To build the faster Rust implementations, install the Rust compiler (see Prerequisites) first.
 
 .. _GitHub repo: https://github.com/TissueImageAnalytics/tiatoolbox.git
 .. _tarball: https://github.com/TissueImageAnalytics/tiatoolbox/tarball/master

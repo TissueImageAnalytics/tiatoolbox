@@ -89,7 +89,7 @@ def verify_supported_wsi(input_path: Path, **kwargs: Unpack[WSIReaderParams]) ->
     ):
         return
 
-    _, _, suffixes = utils.misc.split_path_name_ext(input_path)
+    suffixes = input_path.suffixes
 
     if suffixes and suffixes[-1] not in [
         ".svs",
@@ -248,8 +248,7 @@ def try_annotation_store(
     from .annotation_store import AnnotationStoreReader  # noqa: PLC0415
 
     if last_suffix == ".db":
-        reader_kwargs: WSIReaderParams = {**kwargs, "post_proc": post_proc}
-        return AnnotationStoreReader(input_path, **reader_kwargs)
+        return AnnotationStoreReader(input_path, post_proc=post_proc, **kwargs)
     return None
 
 

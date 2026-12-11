@@ -13,6 +13,7 @@ from tiatoolbox.wsicore.wsimeta import WSIMeta
 from .base import WSIReader
 
 if TYPE_CHECKING:  # pragma: no cover
+    from collections.abc import Sequence
     from numbers import Number
     from pathlib import Path
 
@@ -50,6 +51,10 @@ class OpenSlideWSIReader(WSIReader):
         """Initialize :class:`OpenSlideWSIReader`."""
         super().__init__(input_img=input_img, mpp=mpp, power=power, post_proc=post_proc)
         self.openslide_wsi = openslide.OpenSlide(filename=str(self.input_path))
+
+    def close(self: OpenSlideWSIReader) -> None:
+        """Close the OpenSlide handle."""
+        self.openslide_wsi.close()
 
     def read_rect(
         self: OpenSlideWSIReader,
@@ -543,7 +548,7 @@ class OpenSlideWSIReader(WSIReader):
         level_downsamples = self.openslide_wsi.level_downsamples
         vendor = props.get(openslide.PROPERTY_NAME_VENDOR)
 
-        mpp = self._estimate_mpp(props)
+        mpp: float | Sequence[float] | np.ndarray | None = self._estimate_mpp(props)
 
         # Fallback to calculating objective power & mpp
         objective_power, mpp = self._estimate_mpp_objective_power(
@@ -552,7 +557,7 @@ class OpenSlideWSIReader(WSIReader):
         )
 
         return WSIMeta(
-            file_path=self.input_path,
+            file_path=self.meta_file_path,
             axes="YXS",
             objective_power=objective_power,
             slide_dimensions=slide_dimensions,

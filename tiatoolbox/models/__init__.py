@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from . import architecture, dataset, engine, models_abc
+from . import architecture, dataset, engine, models_abc, training
 from .architecture.deepspotm import DeepSpotM
 from .architecture.hovernet import HoVerNet
 from .architecture.hovernetplus import HoVerNetPlus
@@ -56,4 +56,5 @@ __all__ = [
     "dataset",
     "engine",
     "models_abc",
+    "training",
 ]

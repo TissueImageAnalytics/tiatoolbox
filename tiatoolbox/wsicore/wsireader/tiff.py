@@ -24,10 +24,13 @@ from .base import WSIReader
 from .ngff import ArrayView
 
 if TYPE_CHECKING:  # pragma: no cover
+    from collections.abc import Callable
     from numbers import Number
     from pathlib import Path
 
-    from tiatoolbox.type_hints import IntBounds, IntPair, Resolution, Units
+    from tiatoolbox.type_hints import IntBounds, IntPair, Resolution, Units, WSIPostProc
+
+SvsTagValue = datetime | int | float | str
 
 
 class TIFFWSIReader(WSIReader):
@@ -38,9 +41,9 @@ class TIFFWSIReader(WSIReader):
         input_img: str | Path | np.ndarray,
         mpp: tuple[Number, Number] | None = None,
         power: Number | None = None,
-        series: str = "auto",
+        series: str | int = "auto",
         cache_size: int = 2**28,
-        post_proc: str | callable | None = "auto",
+        post_proc: WSIPostProc = "auto",
     ) -> None:
         """Initialize :class:`TIFFWSIReader`."""
         super().__init__(input_img=input_img, mpp=mpp, power=power, post_proc=post_proc)
@@ -67,7 +70,7 @@ class TIFFWSIReader(WSIReader):
             msg = "Unsupported TIFF WSI format."
             raise ValueError(msg)
 
-        self.series_n = series
+        self.series_n: str | int = series
         if self.tiff.series is None or len(self.tiff.series) == 0:  # pragma: no cover
             msg = "TIFF does not contain any valid series."
             raise FileNotSupportedError(msg)
@@ -83,7 +86,7 @@ class TIFFWSIReader(WSIReader):
                 )
 
             series_areas = [page_area(s.pages[0]) for s in all_series]  # skipcq
-            self.series_n = np.argmax(series_areas)
+            self.series_n = int(np.argmax(series_areas))
         self._tiff_series = self.tiff.series[self.series_n]
         self._zarr_store = tifffile.imread(
             self.input_path,
@@ -124,13 +127,25 @@ class TIFFWSIReader(WSIReader):
 
         self.tiff_reader_delegate = TIFFWSIReaderDelegate(self, self.level_arrays)
 
+    def close(self: TIFFWSIReader) -> None:
+        """Close the zarr stores and TIFF file opened for this slide."""
+        if (handle := getattr(self, "_zarr_cache", None)) is not None:
+            handle.close()
+        if (handle := getattr(self, "_zarr_store", None)) is not None:
+            handle.close()
+        if (handle := getattr(self, "tiff", None)) is not None:
+            handle.close()
+
     def _get_colors_from_meta(self: TIFFWSIReader) -> None:
         """Get colors from metadata if they exist."""
         if not isinstance(self.post_proc, postproc_defs.MultichannelToRGB):
             return
 
         try:
-            xml = self.info.raw["Description"]
+            raw = self.info.raw
+            if raw is None or "Description" not in raw:
+                return
+            xml = raw["Description"]
             root = ElementTree.fromstring(xml)
         except ElementTree.ParseError:
             return
@@ -223,8 +238,10 @@ class TIFFWSIReader(WSIReader):
                 tuple[float, float, float]: RGB values normalized to [0, 1].
             """
             if "," in s:
-                return tuple(int(x.strip()) / 255 for x in s.split(","))
-            return mcolors.to_rgb(s)
+                r, g, b = (int(x.strip()) / 255 for x in s.split(","))
+                return (r, g, b)
+            rgb = mcolors.to_rgb(s)
+            return (float(rgb[0]), float(rgb[1]), float(rgb[2]))
 
         # 2) For each <ScanBands-i>, find the channel's name and figure out
         #    which filter pair it uses, then match that to a color.
@@ -381,7 +398,7 @@ class TIFFWSIReader(WSIReader):
 
         """
         color_dict = {}
-        key_counts = defaultdict(int)
+        key_counts: defaultdict[str, int] = defaultdict(int)
         for c_data in channel_data:
             chan_id = c_data["id"]
             name = c_data["name"]
@@ -611,7 +628,7 @@ class TIFFWSIReader(WSIReader):
         ]
 
         return WSIMeta(
-            file_path=self.input_path,
+            file_path=self.meta_file_path,
             slide_dimensions=slide_dimensions,
             axes=self._axes,
             level_count=level_count,
@@ -710,7 +727,7 @@ class TIFFWSIReaderDelegate:
         raw["Software"] = software
         raw["Photometric Info"] = photometric_info
 
-        def parse_svs_tag(string: str) -> tuple[str, Number | str]:
+        def parse_svs_tag(string: str) -> tuple[str, SvsTagValue]:
             """Parse SVS key-value string.
 
             Infers type(s) of data by trial and error with a fallback to
@@ -751,11 +768,16 @@ class TIFFWSIReaderDelegate:
                     hour=t.hour, minute=t.minute, second=t.second, microsecond=0
                 )
 
-            casting_precedence = [us_date, time, int, float]
-            value = value_string
-            for cast in casting_precedence:
+            casting_precedence: list[Callable[[str], SvsTagValue]] = [
+                us_date,
+                time,
+                int,
+                float,
+            ]
+            value: SvsTagValue = value_string
+            for cast_fn in casting_precedence:
                 try:
-                    value = cast(value_string)
+                    value = cast_fn(value_string)
                 except ValueError:
                     continue
                 else:
@@ -765,9 +787,9 @@ class TIFFWSIReaderDelegate:
 
         svs_tags = dict(parse_svs_tag(string) for string in key_value_pairs)
         raw["SVS Tags"] = svs_tags
-        mpp = svs_tags.get("MPP")
-        if mpp is not None:  # pragma: no cover
-            mpp = [mpp] * 2
+        mpp_tag = svs_tags.get("MPP")
+        if mpp_tag is not None:  # pragma: no cover
+            mpp = [mpp_tag] * 2
         objective_power = svs_tags.get("AppMag")
 
         return {
