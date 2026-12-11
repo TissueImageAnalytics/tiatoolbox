@@ -1,5 +1,13 @@
 # History
 
+## TIAToolbox v2.2.1 (2026-12-11)
+
+### 🐞 Bug Fixes and Other Changes
+
+- Fix `pypi` publishing workflow
+
+______________________________________________________________________
+
 ## TIAToolbox v2.2.0 (2026-12-11)
 
 ### ✨ Major Updates and Feature Improvements
