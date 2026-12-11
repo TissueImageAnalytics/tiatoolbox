@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import platform
 import re
 import shutil
+import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn
 from unittest.mock import patch
@@ -44,6 +46,7 @@ from tiatoolbox.utils.misc import (
     cast_to_min_dtype,
     create_smart_array,
     dict_to_store_patch_predictions,
+    get_zarr_array,
     imread,
     pad_contours,
     remove_padded_values_in_contours,
@@ -158,6 +161,18 @@ def test_imresize_no_scale_factor() -> None:
 
     resized_img = utils.transforms.imresize(img, output_size=100)
     assert resized_img.shape == (100, 100, 3)
+
+
+def test_imresize_output_size_interpolation() -> None:
+    """Test imresize selects interpolation from output_size like scale_factor."""
+    img = np.zeros((448, 448, 3), dtype=np.uint8)
+    for output_size, scale_factor in [((224, 224), 0.5), ((896, 896), 2.0)]:
+        interpolations = []
+        for kwargs in ({"output_size": output_size}, {"scale_factor": scale_factor}):
+            with patch.object(cv2, "resize", wraps=cv2.resize) as mock_resize:
+                utils.transforms.imresize(img, **kwargs)
+            interpolations.append(mock_resize.call_args.kwargs["interpolation"])
+        assert interpolations[0] == interpolations[1]
 
 
 def test_imresize_no_scale_factor_or_output_size() -> None:
@@ -912,6 +927,41 @@ def test_contrast_enhancer() -> None:
     output_array = utils.misc.contrast_enhancer(input_array, low_p=2, high_p=98)
     # The out_put array should be equal to expected result_array
     assert np.all(result_array == output_array)
+    # Calculating the contrast enhanced version of input_array
+    input_array = np.array([0, 255], dtype=np.uint8)
+    result_array = np.array([0, 255], dtype=np.uint8)
+    output_array = utils.misc.contrast_enhancer(input_array, low_p=98, high_p=2)
+    # The out_put array should be equal to expected result_array
+    assert np.all(result_array == output_array)
+    input_array = np.array([0, 0], dtype=np.uint8)
+    result_array = np.array([0, 0], dtype=np.uint8)
+    output_array = utils.misc.contrast_enhancer(input_array, low_p=98, high_p=2)
+    # The out_put array should be equal to expected result_array
+    assert np.all(result_array == output_array)
+
+    input_array = np.array(
+        [
+            [37, 244, 193, 106, 235, 128, 71, 140, 47],
+            [103, 184, 72, 20, 188, 238, 126, 7, 0],
+            [137, 195, 204, 32, 203, 170, 101, 77, 133],
+        ],
+        dtype=np.uint8,
+    )
+
+    # expected output of the contrast_enhancer
+    result_array = np.array(
+        [
+            [35, 255, 203, 110, 248, 133, 72, 146, 46],
+            [106, 193, 73, 17, 198, 251, 131, 3, 0],
+            [143, 205, 215, 30, 214, 178, 104, 78, 139],
+        ],
+        dtype=np.uint8,
+    )
+
+    # Calculating the contrast enhanced version of input_array
+    output_array = utils.misc.contrast_enhancer(input_array, low_p=2, high_p=98)
+    # The out_put array should be equal to expected result_array
+    assert np.all(result_array == output_array)
 
 
 def test_load_stain_matrix(track_tmp_path: Path) -> None:
@@ -1535,6 +1585,16 @@ def test_detect_gpu() -> None:
 
     """
     _ = utils.env_detection.has_gpu()
+
+
+@pytest.mark.skipif(
+    sys.platform != "darwin" or platform.machine() != "arm64",
+    reason="MPS is only available on Apple Silicon (macOS arm64).",
+)
+def test_mps_available_on_apple_silicon() -> None:
+    """Ensure the uv-installed torch wheel supports MPS on Apple Silicon."""
+    assert torch.backends.mps.is_built()
+    assert torch.backends.mps.is_available()
 
 
 def make_simple_dat(centroids: tuple[tuple, tuple] = ((0, 0), (100, 100))) -> dict:
@@ -2420,6 +2480,51 @@ def test_semantic_segmentation_returns_json_dict() -> None:
         assert feature["class_value"] in class_dict
 
 
+def test_semantic_segmentation_qupath_json_skips_empty_classes() -> None:
+    """Classes with no pixels should be skipped when contour hierarchy is None."""
+    preds_np = np.ones((8, 8), dtype=np.uint8)
+
+    qupath_json = _semantic_segmentations_as_qupath_json(
+        layer_list=[1, 2],
+        preds=da.from_array(preds_np, chunks=(8, 8)),
+        scale_factor=(1.0, 1.0),
+        class_dict={1: "Stroma", 2: "Tumour"},
+        save_path=None,
+        verbose=False,
+    )
+
+    assert qupath_json["type"] == "FeatureCollection"
+    assert len(qupath_json["features"]) == 1
+    assert qupath_json["features"][0]["class_value"] == 1
+    assert qupath_json["features"][0]["name"] == "Stroma"
+
+
+def test_semantic_segmentation_qupath_json_preserves_holes() -> None:
+    """Nested tissue classes should become holes in the surrounding polygon."""
+    preds_np = np.ones((16, 16), dtype=np.uint8)
+    preds_np[5:11, 5:11] = 2
+
+    qupath_json = _semantic_segmentations_as_qupath_json(
+        layer_list=[1, 2],
+        preds=da.from_array(preds_np, chunks=(16, 16)),
+        scale_factor=(1.0, 1.0),
+        class_dict={1: "Stroma", 2: "Tumour"},
+        save_path=None,
+        verbose=False,
+    )
+
+    stroma = [feat for feat in qupath_json["features"] if feat["class_value"] == 1]
+    tumour = [feat for feat in qupath_json["features"] if feat["class_value"] == 2]
+
+    assert len(stroma) == 1
+    assert len(tumour) == 1
+    stroma_geom = stroma[0]["geometry"]
+    assert stroma_geom["type"] == "Polygon"
+    assert len(stroma_geom["coordinates"]) == 2
+    assert tumour[0]["geometry"]["type"] == "Polygon"
+    assert len(tumour[0]["geometry"]["coordinates"]) == 1
+
+
 def test_dict_to_store_patch_predictions_returns_qupath_json() -> None:
     """Test for dict_to_store_patch_predictions QuPath JSON dict."""
     # Fake patch output
@@ -2549,6 +2654,38 @@ def test_create_smart_array_chunks_auto(track_tmp_path: Path) -> None:
     assert arr.chunks == shape
 
 
+def test_get_zarr_array_from_zarr_array(track_tmp_path: Path) -> None:
+    """Test conversion of a zarr.Array to a NumPy array.
+
+    This test covers the branch where the input is a ``zarr.Array``.
+    The returned value should contain the same data as the zarr array
+    and be converted to a NumPy array.
+
+    Args:
+        track_tmp_path (Path):
+            Temporary directory supplied by pytest.
+
+    Returns:
+        None:
+            Assertions verify the expected behavior.
+
+    """
+    zarr_path = track_tmp_path / "test.zarr"
+
+    zarr_array = zarr.open(
+        str(zarr_path),
+        mode="w",
+        shape=(3,),
+        dtype="int32",
+    )
+    zarr_array[:] = [1, 2, 3]
+
+    output = get_zarr_array(zarr_array)
+
+    assert isinstance(output, np.ndarray)
+    np.testing.assert_array_equal(output, np.asarray([1, 2, 3]))
+
+
 def test_removes_padded_rows() -> None:
     """Test removes_padded_rows."""
     contour = np.array(
@@ -2664,3 +2801,42 @@ def test_returns_new_dict_without_modifying_input() -> None:
 
     # cleaned result differs
     assert result["inst1"]["contour"].shape == (1, 2)
+
+
+def test_create_smart_array_with_explicit_chunks(
+    monkeypatch: pytest.MonkeyPatch,
+    track_tmp_path: Path,
+) -> None:
+    """Test Zarr allocation when explicit chunks are provided."""
+
+    class FakeVirtualMemory:
+        """Minimal stand-in for psutil.virtual_memory()."""
+
+        available = 1
+
+    fake_vm = FakeVirtualMemory()
+
+    def _fake_virtual_memory() -> FakeVirtualMemory:
+        """Return fake virtual-memory statistics."""
+        return fake_vm
+
+    monkeypatch.setattr(
+        psutil,
+        "virtual_memory",
+        _fake_virtual_memory,
+    )
+
+    zarr_path = track_tmp_path / "test.zarr"
+
+    result = create_smart_array(
+        shape=(10, 20),
+        dtype=np.float32,
+        memory_threshold=100.0,
+        name="predictions",
+        zarr_path=zarr_path,
+        chunks=(5, 10),
+    )
+
+    assert isinstance(result, zarr.Array)
+    assert result.shape == (10, 20)
+    assert result.chunks == (5, 10)

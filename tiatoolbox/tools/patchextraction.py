@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, TypedDict, cast, overload
+from typing import TYPE_CHECKING, TypedDict, Unpack, cast, overload
 
 import numpy as np
-from typing_extensions import Unpack
 
 from tiatoolbox import logger
 from tiatoolbox.annotation.storage import AnnotationStore
@@ -14,6 +13,7 @@ from tiatoolbox.utils import misc
 from tiatoolbox.utils.exceptions import FileNotSupportedError, MethodNotSupportedError
 from tiatoolbox.utils.visualization import AnnotationRenderer
 from tiatoolbox.wsicore import wsireader
+from tiatoolbox.wsicore.wsireader import annotation_store, virtual
 
 if TYPE_CHECKING:  # pragma: no cover
     from collections.abc import Callable
@@ -49,7 +49,7 @@ class ExtractorParams(TypedDict, total=False):
     pad_constant_values: int | tuple[int, int]
     within_bound: bool
     input_mask: (
-        str | Path | np.ndarray | wsireader.VirtualWSIReader | AnnotationStore | None
+        str | Path | np.ndarray | virtual.VirtualWSIReader | AnnotationStore | None
     )
     stride: int | tuple[int, int]
     min_mask_ratio: float
@@ -88,7 +88,7 @@ class SlidingWindowPatchExtractorParams(TypedDict):
     pad_constant_values: int | tuple[int, int]
     within_bound: bool
     input_mask: (
-        str | Path | np.ndarray | wsireader.VirtualWSIReader | AnnotationStore | None
+        str | Path | np.ndarray | virtual.VirtualWSIReader | AnnotationStore | None
     )
     stride: int | tuple[int, int] | None
     min_mask_ratio: float
@@ -207,7 +207,7 @@ class PatchExtractor(PatchExtractorABC):
         input_mask: str
         | Path
         | np.ndarray
-        | wsireader.VirtualWSIReader
+        | virtual.VirtualWSIReader
         | AnnotationStore
         | None = None,
         resolution: Resolution = 0,
@@ -245,19 +245,19 @@ class PatchExtractor(PatchExtractorABC):
             renderer = AnnotationRenderer(
                 max_scale=10000, edge_thickness=0, where=store_filter
             )
-            rendered_mask = wsireader.AnnotationStoreReader(
+            rendered_mask = annotation_store.AnnotationStoreReader(
                 input_mask,
                 renderer=renderer,
                 info=self.wsi.info,
             ).slide_thumbnail()
             rendered_mask = rendered_mask[:, :, 0] == 0
-            self.mask = wsireader.VirtualWSIReader(
+            self.mask = virtual.VirtualWSIReader(
                 rendered_mask,
                 info=self.wsi.info,
                 mode="bool",
             )
         elif isinstance(input_mask, str) and input_mask in {"otsu", "morphological"}:
-            if isinstance(self.wsi, wsireader.VirtualWSIReader):
+            if isinstance(self.wsi, virtual.VirtualWSIReader):
                 self.mask = None
             else:
                 self.mask = self.wsi.tissue_mask(
@@ -265,10 +265,10 @@ class PatchExtractor(PatchExtractorABC):
                     resolution=1.25,
                     units="power",
                 )
-        elif isinstance(input_mask, wsireader.VirtualWSIReader):
+        elif isinstance(input_mask, virtual.VirtualWSIReader):
             self.mask = input_mask
         else:
-            self.mask = wsireader.VirtualWSIReader(
+            self.mask = virtual.VirtualWSIReader(
                 input_mask,
                 info=self.wsi.info,
                 mode="bool",
@@ -354,7 +354,7 @@ class PatchExtractor(PatchExtractorABC):
 
     @staticmethod
     def filter_coordinates(
-        mask_reader: wsireader.VirtualWSIReader,
+        mask_reader: virtual.VirtualWSIReader,
         coordinates_list: np.ndarray,
         wsi_shape: tuple[int, int],
         min_mask_ratio: float = 0,
@@ -397,7 +397,7 @@ class PatchExtractor(PatchExtractorABC):
                 list of flags to indicate which coordinate is valid.
 
         """
-        if not isinstance(mask_reader, wsireader.VirtualWSIReader):
+        if not isinstance(mask_reader, virtual.VirtualWSIReader):
             msg = "`mask_reader` should be wsireader.VirtualWSIReader."
             raise TypeError(msg)
         if not isinstance(coordinates_list, np.ndarray) or not np.issubdtype(
@@ -684,7 +684,7 @@ class SlidingWindowPatchExtractor(PatchExtractor):
         input_mask: str
         | Path
         | np.ndarray
-        | wsireader.VirtualWSIReader
+        | virtual.VirtualWSIReader
         | AnnotationStore
         | None = None,
         resolution: Resolution = 0,
@@ -795,7 +795,7 @@ class PointsPatchExtractor(PatchExtractor):
             msg += "Supported types: np.ndarray, DataFrame, str, Path."
             raise TypeError(msg) from exc
         self.locations_df["x"] = self.locations_df["x"] - int(
-            (self.patch_size[1] - 1) / 2,
+            (self.patch_size[0] - 1) / 2,
         )
         self.locations_df["y"] = self.locations_df["y"] - int(
             (self.patch_size[1] - 1) / 2,

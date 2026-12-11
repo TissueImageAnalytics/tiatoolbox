@@ -31,9 +31,19 @@ from skimage import exposure
 from tqdm.auto import tqdm, trange
 from tqdm.dask import TqdmCallback
 
-from tiatoolbox import logger
+from tiatoolbox import DuplicateFilter, logger
 from tiatoolbox.annotation.storage import Annotation, AnnotationStore, SQLiteStore
 from tiatoolbox.utils.exceptions import FileNotSupportedError
+
+try:
+    import tiatoolbox.rust.utils.misc as rmisc
+except ImportError:  # pragma: no cover
+    # Rust extension not built: fall back to the NumPy implementations.
+    rmisc = None  # type: ignore[assignment]
+    logger.warning(
+        "Rust extension not available; using slower NumPy implementations. "
+        "Install a Rust toolchain and build the Rust extension.",
+    )
 
 if TYPE_CHECKING:  # pragma: no cover
     from collections.abc import Iterable, Iterator
@@ -430,6 +440,9 @@ def contrast_enhancer(img: np.ndarray, low_p: int = 2, high_p: int = 98) -> np.n
     if img.dtype != np.uint8:
         msg = "Image should be uint8."
         raise AssertionError(msg)
+    dimension_for_rust = 3
+    if rmisc is not None and img.ndim == dimension_for_rust:
+        return rmisc.contrast_enhancer(img, low_p, high_p)
     img_out = img.copy()
     percentiles = np.array(np.percentile(img_out, (low_p, high_p)))
     p_low, p_high = percentiles[0], percentiles[1]
@@ -1397,31 +1410,22 @@ def process_contours(
                 ]
             )
 
-    for idx, outer in outer_contours.items():
-        holes: list[np.ndarray] = holes_dict.get(idx, [])
-        if len(holes) != 0:
-            feature_geom = feature2geometry(
-                {
-                    "type": "Polygon",
-                    "coordinates": [outer, *holes],
-                },
-            )
-        else:
-            feature_geom = feature2geometry(
-                {
-                    "type": "Polygon",
-                    "coordinates": [outer],
-                },
-            )
-        feature_geom = make_valid_poly(feature_geom)
-        annotations_list.extend(
-            [
-                Annotation(
-                    geometry=feature_geom,
-                    properties=base_props,
+    # Report repeated invalid-geometry fixes once, not once per contour.
+    duplicate_filter = DuplicateFilter()
+    logger.addFilter(duplicate_filter)
+    try:
+        for idx, outer in outer_contours.items():
+            holes: list[np.ndarray] = holes_dict.get(idx, [])
+            feature_geom = make_valid_poly(
+                feature2geometry(
+                    {"type": "Polygon", "coordinates": [outer, *holes]},
                 )
-            ]
-        )
+            )
+            annotations_list.append(
+                Annotation(geometry=feature_geom, properties=base_props)
+            )
+    finally:
+        logger.removeFilter(duplicate_filter)
 
     return annotations_list
 
@@ -1542,32 +1546,31 @@ def _semantic_segmentations_as_qupath_json(
         # binary mask for this class
         layer = da.where(preds == type_class, 1, 0).astype("uint8").compute()
 
-        contours, _ = cv2.findContours(layer, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
-
+        contours, hierarchy = cv2.findContours(
+            layer,
+            cv2.RETR_CCOMP,
+            cv2.CHAIN_APPROX_NONE,
+        )
         contours = cast("list[np.ndarray]", contours)
+        if hierarchy is None:
+            continue
 
-        # Convert contours to polygons
-        for cnt in contours:
-            if cnt.shape[0] < 3:  # noqa: PLR2004
+        # Reuse hole-aware contour grouping used by AnnotationStore export.
+        annotations_list_ = process_contours(
+            contours=contours,
+            hierarchy=hierarchy,
+            scale_factor=scale_factor,
+            properties={"type": class_label, "class": class_id},
+        )
+
+        for annotation in annotations_list_:
+            geom = annotation.geometry
+            if geom.is_empty or geom.geom_type not in {"Polygon", "MultiPolygon"}:
                 continue
-
-            # scale coordinates
-            cnt_scaled: np.ndarray = cnt.squeeze(1).astype(float)
-
-            geom = make_valid_poly(
-                feature2geometry(
-                    {
-                        "type": "Polygon",
-                        "coordinates": scale_factor * np.array([cnt_scaled]),
-                    }
-                ),
-                (0, 0),
-            )
-            poly_geo = mapping(geom)
 
             feature = {
                 "type": "Feature",
-                "geometry": poly_geo,
+                "geometry": mapping(geom),
                 "id": f"class_{class_id}_{len(features)}",
                 "properties": {
                     "classification": {
@@ -1579,7 +1582,6 @@ def _semantic_segmentations_as_qupath_json(
                 "name": class_label,
                 "class_value": class_id,
             }
-
             features.append(feature)
 
     qupath_json = {"type": "FeatureCollection", "features": features}

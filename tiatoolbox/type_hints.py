@@ -20,6 +20,8 @@ Resolution = SupportsFloat | NumPair | np.ndarray | Sequence[SupportsFloat]
 Units = Literal["mpp", "power", "baseline", "level"]
 Bounds = tuple[SupportsFloat, SupportsFloat, SupportsFloat, SupportsFloat]
 IntBounds = tuple[int, int, int, int]
+NDArrayProc = Callable[[np.ndarray], np.ndarray]
+WSIPostProc = str | NDArrayProc | None
 
 # Annotation Store
 Geometry = Point | LineString | Polygon

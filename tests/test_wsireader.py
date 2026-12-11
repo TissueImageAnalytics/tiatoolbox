@@ -12,7 +12,7 @@ from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 import cv2
 import glymur
@@ -29,9 +29,10 @@ from skimage.filters import threshold_otsu
 from skimage.metrics import peak_signal_noise_ratio, structural_similarity
 from skimage.morphology import binary_dilation, disk, remove_small_objects
 from skimage.registration import phase_cross_correlation
+from wsidicom import WsiDicom
 
 from tiatoolbox import cli, utils
-from tiatoolbox.annotation import SQLiteStore
+from tiatoolbox.annotation import DictionaryStore, SQLiteStore
 from tiatoolbox.utils import env_detection as toolbox_env
 from tiatoolbox.utils import imread, tiff_to_fsspec
 from tiatoolbox.utils.exceptions import FileNotSupportedError
@@ -53,15 +54,35 @@ from tiatoolbox.wsicore.wsireader import (
     VirtualWSIReader,
     _handle_tiff_wsi,
     _handle_virtual_wsi,
+    detection,
     is_dicom,
     is_ngff,
     is_tiled_tiff,
     is_url,
     is_zarr,
+    jp2,
+    ngff,
+    tiff,
+    transformed,
+    virtual,
+)
+from tiatoolbox.wsicore.wsireader.base import _as_ndarray_proc
+from tiatoolbox.wsicore.wsireader.detection import is_valid_zarr_fsspec
+from tiatoolbox.wsicore.wsireader.factory import (
+    _handle_special_cases,
+    _validate_input,
+    try_annotation_store,
+    try_dicom,
+    try_fsspec,
+    try_ngff,
+    try_ome_tiff,
+    try_openslide,
+    try_tiff,
+    verify_supported_wsi,
 )
 
 if TYPE_CHECKING:  # pragma: no cover
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable, Iterable, Iterator
 
     import requests
     from openslide import OpenSlide
@@ -379,7 +400,7 @@ def test_relative_level_scales_openslide_baseline(sample_ndpi: Path) -> None:
 
 def test_relative_level_scales_jp2_baseline(sample_jp2: Path) -> None:
     """Test jp2 relative level scales for pixels per baseline pixel."""
-    wsi = wsireader.JP2WSIReader(sample_jp2)
+    wsi = jp2.JP2WSIReader(sample_jp2)
     relative_level_scales_baseline(wsi)
 
 
@@ -395,7 +416,7 @@ def test_relative_level_scales_openslide_mpp(sample_ndpi: Path) -> None:
 
 def test_relative_level_scales_jp2_mpp(sample_jp2: Path) -> None:
     """Test jp2 calculation of relative level scales for mpp."""
-    wsi = wsireader.JP2WSIReader(sample_jp2)
+    wsi = jp2.JP2WSIReader(sample_jp2)
     level_scales = wsi.info.relative_level_scales(0.5, "mpp")
     level_scales = np.array(level_scales)
     assert strictly_increasing(level_scales[:, 0])
@@ -423,7 +444,7 @@ def test_relative_level_scales_openslide_power(sample_ndpi: Path) -> None:
 
 def test_relative_level_scales_jp2_power(sample_jp2: Path) -> None:
     """Test jp2 calculation of relative level scales for objective power."""
-    wsi = wsireader.JP2WSIReader(sample_jp2)
+    wsi = jp2.JP2WSIReader(sample_jp2)
     relative_level_scales_power(wsi)
 
 
@@ -446,7 +467,7 @@ def test_relative_level_scales_openslide_level(sample_ndpi: Path) -> None:
 
 def test_relative_level_scales_jp2_level(sample_jp2: Path) -> None:
     """Test jp2 calculation of relative level scales for level."""
-    wsi = wsireader.JP2WSIReader(sample_jp2)
+    wsi = jp2.JP2WSIReader(sample_jp2)
     relative_level_scales_level(wsi)
 
 
@@ -469,7 +490,7 @@ def test_relative_level_scales_openslide_level_float(sample_ndpi: Path) -> None:
 
 def test_relative_level_scales_jp2_level_float(sample_jp2: Path) -> None:
     """Test jp2 calculation of relative level scales for fractional level."""
-    wsi = wsireader.JP2WSIReader(sample_jp2)
+    wsi = jp2.JP2WSIReader(sample_jp2)
     relative_level_scales_float(wsi)
 
 
@@ -545,7 +566,7 @@ def test_find_optimal_level_and_downsample_jp2_interpolation_warning(
     will be applied to the output. A UserWarning should be raised in this case.
 
     """
-    wsi = wsireader.JP2WSIReader(sample_jp2)
+    wsi = jp2.JP2WSIReader(sample_jp2)
     _, _ = wsi._find_optimal_level_and_downsample(0.1, "mpp")
     assert (
         "Read: Scale > 1.This means that the desired resolution is higher"
@@ -743,7 +764,7 @@ def test_read_rect_jp2_baseline(sample_jp2: Path) -> None:
     Location coordinate is in baseline (level 0) reference frame.
 
     """
-    wsi = wsireader.JP2WSIReader(sample_jp2)
+    wsi = jp2.JP2WSIReader(sample_jp2)
     location = JP2_TEST_TISSUE_LOCATION
     size = JP2_TEST_TISSUE_SIZE
     im_region = wsi.read_rect(location, size, resolution=0, units="level")
@@ -780,7 +801,7 @@ def test_read_rect_tiffreader_ome_tiff_baseline(sample_ome_tiff: Path) -> None:
 def test_is_tiled_tiff(source_image: Path) -> None:
     """Test if source_image is a tiled tiff."""
     source_image.replace(source_image.with_suffix(".tiff"))
-    assert wsireader.is_tiled_tiff(source_image.with_suffix(".tiff")) is False
+    assert detection.is_tiled_tiff(source_image.with_suffix(".tiff")) is False
     source_image.with_suffix(".tiff").replace(source_image)
 
 
@@ -792,7 +813,7 @@ def test_is_not_tiled_tiff(tmp_samples_path: Path) -> None:
     with tifffile.TiffWriter(temp_tiff_path) as tif:
         for image in images:
             tif.write(image, compression=None, tile=None)
-    assert wsireader.is_tiled_tiff(temp_tiff_path) is False
+    assert detection.is_tiled_tiff(temp_tiff_path) is False
 
 
 def test_read_rect_openslide_levels(sample_ndpi: Path) -> None:
@@ -818,7 +839,7 @@ def test_read_rect_jp2_levels(sample_jp2: Path) -> None:
     Location coordinate is in baseline (level 0) reference frame.
 
     """
-    wsi = wsireader.JP2WSIReader(sample_jp2)
+    wsi = jp2.JP2WSIReader(sample_jp2)
     location = (0, 0)
     size = JP2_TEST_TISSUE_SIZE
     width, height = size
@@ -873,7 +894,7 @@ def test_read_rect_jp2_mpp(sample_jp2: Path) -> None:
     Location coordinate is in baseline (level 0) reference frame.
 
     """
-    wsi = wsireader.JP2WSIReader(sample_jp2)
+    wsi = jp2.JP2WSIReader(sample_jp2)
     location = JP2_TEST_TISSUE_LOCATION
     size = JP2_TEST_TISSUE_SIZE
     read_rect_mpp(wsi, location, size)
@@ -898,7 +919,7 @@ def test_read_rect_jp2_objective_power(sample_jp2: Path) -> None:
     Location coordinate is in baseline (level 0) reference frame.
 
     """
-    wsi = wsireader.JP2WSIReader(sample_jp2)
+    wsi = jp2.JP2WSIReader(sample_jp2)
     location = JP2_TEST_TISSUE_LOCATION
     size = JP2_TEST_TISSUE_SIZE
 
@@ -927,7 +948,7 @@ def test_read_bounds_jp2_baseline(sample_jp2: Path) -> None:
     Coordinates in baseline (level 0) reference frame.
 
     """
-    wsi = wsireader.JP2WSIReader(sample_jp2)
+    wsi = jp2.JP2WSIReader(sample_jp2)
     bounds = JP2_TEST_TISSUE_BOUNDS
     size = JP2_TEST_TISSUE_SIZE
     im_region = wsi.read_bounds(bounds, resolution=0, units="level")
@@ -963,7 +984,7 @@ def test_read_bounds_jp2_levels(sample_jp2: Path) -> None:
     Coordinates in baseline (level 0) reference frame.
 
     """
-    wsi = wsireader.JP2WSIReader(sample_jp2)
+    wsi = jp2.JP2WSIReader(sample_jp2)
     bounds = JP2_TEST_TISSUE_BOUNDS
     width, height = JP2_TEST_TISSUE_SIZE
     for level, downsample in enumerate(wsi.info.level_downsamples):
@@ -997,7 +1018,7 @@ def test_read_bounds_jp2_mpp(sample_jp2: Path) -> None:
     Coordinates in baseline (level 0) reference frame.
 
     """
-    wsi = wsireader.JP2WSIReader(sample_jp2)
+    wsi = jp2.JP2WSIReader(sample_jp2)
     bounds = JP2_TEST_TISSUE_BOUNDS
     size = JP2_TEST_TISSUE_SIZE
 
@@ -1024,7 +1045,7 @@ def test_read_bounds_jp2_objective_power(sample_jp2: Path) -> None:
     Coordinates in baseline (level 0) reference frame.
 
     """
-    wsi = wsireader.JP2WSIReader(sample_jp2)
+    wsi = jp2.JP2WSIReader(sample_jp2)
     bounds = JP2_TEST_TISSUE_BOUNDS
     size = JP2_TEST_TISSUE_SIZE
     slide_power = wsi.info.objective_power
@@ -1074,7 +1095,7 @@ def test_read_bounds_level_consistency_jp2(sample_jp2: Path) -> None:
 
     """
     bounds = JP2_TEST_TISSUE_BOUNDS
-    wsi = wsireader.JP2WSIReader(sample_jp2)
+    wsi = jp2.JP2WSIReader(sample_jp2)
 
     read_bounds_level_consistency(wsi, bounds)
 
@@ -1146,7 +1167,7 @@ def test_incompatible_level(
 
 def test_wsireader_jp2_save_tiles(sample_jp2: Path, track_tmp_path: Path) -> None:
     """Test for save_tiles in wsireader as a python function."""
-    wsi = wsireader.JP2WSIReader(sample_jp2)
+    wsi = jp2.JP2WSIReader(sample_jp2)
     wsi.save_tiles(
         output_dir=str(track_tmp_path / "test_wsireader_jp2_save_tiles"),
         tile_objective_value=5,
@@ -1217,7 +1238,7 @@ def test_virtual_wsi_reader(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Test VirtualWSIReader."""
-    wsi = wsireader.VirtualWSIReader(Path(source_image))
+    wsi = virtual.VirtualWSIReader(Path(source_image))
     _ = wsi._info()
     assert "Unknown scale" in caplog.text
 
@@ -1236,12 +1257,12 @@ def test_virtual_wsi_reader(
 def test_virtual_wsi_reader_invalid_mode(source_image: Path) -> None:
     """Test creating a VritualWSIReader with an invalid mode."""
     with pytest.raises(ValueError, match="Invalid mode"):
-        wsireader.VirtualWSIReader(Path(source_image), mode="foo")
+        virtual.VirtualWSIReader(Path(source_image), mode="foo")
 
 
 def test_virtual_wsi_reader_read_bounds(source_image: Path) -> None:
     """Test VirtualWSIReader read bounds."""
-    wsi = wsireader.VirtualWSIReader(Path(source_image))
+    wsi = virtual.VirtualWSIReader(Path(source_image))
     img = wsi.read_bounds(bounds=(0, 0, 50, 100))
     assert img.shape == (100, 50, 3)
 
@@ -1260,7 +1281,7 @@ def test_virtual_wsi_reader_read_bounds(source_image: Path) -> None:
 
 def test_virtual_wsi_reader_read_rect(source_image: Path) -> None:
     """Test VirtualWSIReader read rect."""
-    wsi = wsireader.VirtualWSIReader(Path(source_image))
+    wsi = virtual.VirtualWSIReader(Path(source_image))
     info = wsi.info
 
     img = wsi.read_rect(location=(0, 0), size=(50, 100))
@@ -1293,7 +1314,7 @@ def test_virtual_wsi_reader_read_rect(source_image: Path) -> None:
     with pytest.raises(ValueError, match="level"):
         _ = wsi.read_rect(location=(0, 0), size=(50, 100), resolution=1, units="level")
 
-    wsi = wsireader.VirtualWSIReader(Path(source_image), info=info)
+    wsi = virtual.VirtualWSIReader(Path(source_image), info=info)
 
     assert info.as_dict() == wsi.info.as_dict()
 
@@ -1304,7 +1325,7 @@ def test_virtual_rgb_mode_postproc_then_composite(
     """Test that post-processing in VirtualWSIReader occurs before compositing."""
     # 3-channel input -> VirtualWSIReader.mode == "rgb"
     img = np.zeros((16, 16, 3), dtype=np.uint8)
-    v = wsireader.VirtualWSIReader(img, post_proc=None)
+    v = virtual.VirtualWSIReader(img, post_proc=None)
 
     calls = {"bg": 0, "alphas": [], "last": None}
 
@@ -1344,7 +1365,7 @@ def test_virtual_wsi_reader_read_bounds_virtual_baseline(source_image: Path) -> 
     img_size = np.array(img_array.shape[:2][::-1])
     double_size = tuple((img_size * 2).astype(int))
     meta = wsireader.WSIMeta(slide_dimensions=double_size, axes="YXS")
-    wsi = wsireader.VirtualWSIReader(image_path, info=meta)
+    wsi = virtual.VirtualWSIReader(image_path, info=meta)
     location = (0, 0)
     size = (50, 100)
     bounds = utils.transforms.locsize2bounds(location, size)
@@ -1370,7 +1391,7 @@ def test_virtual_wsi_reader_read_rect_virtual_baseline(source_image: Path) -> No
     img_size = np.array(img_array.shape[:2][::-1])
     double_size = tuple((img_size * 2).astype(int))
     meta = wsireader.WSIMeta(slide_dimensions=double_size, axes="YXS")
-    wsi = wsireader.VirtualWSIReader(Path(source_image), info=meta)
+    wsi = virtual.VirtualWSIReader(Path(source_image), info=meta)
     region = wsi.read_rect(location=(0, 0), size=(50, 100), pad_mode="reflect")
     target = cv2.resize(
         img_array[:50, :25, :],
@@ -1397,7 +1418,7 @@ def test_virtual_wsi_reader_read_rect_virtual_levels(source_image: Path) -> None
         level_downsamples=[1, 2, 4],
         axes="YXS",
     )
-    wsi = wsireader.VirtualWSIReader(Path(source_image), info=meta)
+    wsi = virtual.VirtualWSIReader(Path(source_image), info=meta)
     region = wsi.read_rect(location=(0, 0), size=(50, 100), resolution=1, units="level")
     target = img_array[:100, :50, :]
     assert np.abs(np.median(region.astype(int) - target.astype(int))) == 0
@@ -1425,7 +1446,7 @@ def test_virtual_wsi_reader_read_bounds_virtual_levels(source_image: Path) -> No
         level_downsamples=[1, 2, 4],
         axes="YXS",
     )
-    wsi = wsireader.VirtualWSIReader(Path(source_image), info=meta)
+    wsi = virtual.VirtualWSIReader(Path(source_image), info=meta)
     location = (0, 0)
     size = (50, 100)
     bounds = utils.transforms.locsize2bounds(location, size)
@@ -1468,7 +1489,7 @@ def test_virtual_wsi_reader_read_rect_virtual_levels_mpp(source_image: Path) -> 
         level_downsamples=[1, 2, 4],
         mpp=(0.25, 0.25),
     )
-    wsi = wsireader.VirtualWSIReader(Path(source_image), info=meta)
+    wsi = virtual.VirtualWSIReader(Path(source_image), info=meta)
     region = wsi.read_rect(location=(0, 0), size=(50, 100), resolution=0.5, units="mpp")
     target = img_array[:100, :50, :]
     assert np.abs(np.mean(region.astype(int) - target.astype(int))) < 1
@@ -1503,7 +1524,7 @@ def test_virtual_wsi_reader_read_bounds_virtual_levels_mpp(source_image: Path) -
         level_downsamples=[1, 2, 4],
         mpp=(0.25, 0.25),
     )
-    wsi = wsireader.VirtualWSIReader(Path(source_image), info=meta)
+    wsi = virtual.VirtualWSIReader(Path(source_image), info=meta)
     location = (0, 0)
     size = (50, 100)
     bounds = utils.transforms.locsize2bounds(location, size)
@@ -1637,7 +1658,7 @@ def test_wsireader_open(
     assert isinstance(wsi, wsireader.OpenSlideWSIReader)
 
     wsi = WSIReader.open(sample_jp2)
-    assert isinstance(wsi, wsireader.JP2WSIReader)
+    assert isinstance(wsi, jp2.JP2WSIReader)
 
     wsi = WSIReader.open(sample_ome_tiff)
     assert isinstance(wsi, wsireader.TIFFWSIReader)
@@ -1646,17 +1667,17 @@ def test_wsireader_open(
     assert isinstance(wsi, (wsireader.OpenSlideWSIReader, wsireader.TIFFWSIReader))
 
     wsi = WSIReader.open(sample_regular_tif)
-    assert isinstance(wsi, wsireader.VirtualWSIReader)
+    assert isinstance(wsi, virtual.VirtualWSIReader)
 
     wsi = WSIReader.open(Path(source_image))
-    assert isinstance(wsi, wsireader.VirtualWSIReader)
+    assert isinstance(wsi, virtual.VirtualWSIReader)
 
     wsi = WSIReader.open(sample_qptiff)
     assert isinstance(wsi, wsireader.TIFFWSIReader)
 
     img = utils.misc.imread(str(Path(source_image)))
     wsi = WSIReader.open(input_img=img)
-    assert isinstance(wsi, wsireader.VirtualWSIReader)
+    assert isinstance(wsi, virtual.VirtualWSIReader)
 
     # test if WSIReader.open can accept a wsireader instance
     wsi_type = type(wsi)
@@ -1672,7 +1693,7 @@ def test_wsireader_open(
 
 def test_jp2_missing_cod(sample_jp2: Path, caplog: pytest.LogCaptureFixture) -> None:
     """Test for warning if JP2 is missing COD segment."""
-    wsi = wsireader.JP2WSIReader(sample_jp2)
+    wsi = jp2.JP2WSIReader(sample_jp2)
     wsi.glymur_jp2.codestream.segment = []
     _ = wsi.info
     assert "missing COD" in caplog.text
@@ -2076,7 +2097,7 @@ def test_arrayview_unsupported_axes() -> None:
     """Test unsupported axes in ArrayView."""
     array = zarr.ones((128, 128, 3))
     array_view = ArrayView(array=array, axes="FOO")
-    with pytest.raises(ValueError, match="Unsupported axes"):
+    with pytest.raises(IndexError, match="Unsupported axes"):
         array_view[:64, :64, :]
 
 
@@ -2246,7 +2267,7 @@ def test_ngff_s3() -> None:
 
 def test_store_reader_no_info(track_tmp_path: Path) -> None:
     """Test AnnotationStoreReader with no info."""
-    SQLiteStore(track_tmp_path / "store.db")
+    SQLiteStore(track_tmp_path / "store.db").close()
     with pytest.raises(ValueError, match="No metadata found"):
         AnnotationStoreReader(track_tmp_path / "store.db")
 
@@ -2255,10 +2276,10 @@ def test_store_reader_explicit_info(
     remote_sample: Callable, track_tmp_path: Path
 ) -> None:
     """Test AnnotationStoreReader with explicit info."""
-    SQLiteStore(track_tmp_path / "store.db")
+    SQLiteStore(track_tmp_path / "store.db").close()
     wsi_reader = WSIReader.open(remote_sample("svs-1-small"))
-    reader = AnnotationStoreReader(track_tmp_path / "store.db", wsi_reader.info)
-    assert reader._info().as_dict() == wsi_reader.info.as_dict()
+    with AnnotationStoreReader(track_tmp_path / "store.db", wsi_reader.info) as reader:
+        assert reader._info().as_dict() == wsi_reader.info.as_dict()
 
 
 def test_store_reader_from_store(remote_sample: Callable) -> None:
@@ -2266,6 +2287,48 @@ def test_store_reader_from_store(remote_sample: Callable) -> None:
     store = SQLiteStore(remote_sample("annotation_store_svs_1"))
     reader = AnnotationStoreReader(store)
     assert isinstance(reader.store, SQLiteStore)
+
+
+def test_store_reader_closes_only_what_it_opens(
+    track_tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The reader closes a store it opened from a path, never a caller's store."""
+    info = WSIMeta(slide_dimensions=(64, 64), axes="YXS")
+    store_path = track_tmp_path / "store.db"
+    SQLiteStore(store_path).close()
+
+    with AnnotationStoreReader(store_path, info) as reader:
+        assert reader.store.cons
+    assert not reader.store.cons
+
+    store = SQLiteStore(store_path)
+    with AnnotationStoreReader(store, info):
+        pass
+    assert store.cons
+    store.close()
+
+    # A store opened before a failed construction is closed too.
+    bad_meta_path = track_tmp_path / "bad_meta.db"
+    bad_meta_store = SQLiteStore(bad_meta_path)
+    bad_meta_store.metadata["wsi_meta"] = {"slide_dimensions": [64, 64]}
+    bad_meta_store.close()
+    opened: list[SQLiteStore] = []
+
+    class TrackedStore(SQLiteStore):
+        """SQLiteStore that records each instance for cleanup checks."""
+
+        def __init__(self, path: Path) -> None:
+            super().__init__(path)
+            opened.append(self)
+
+    monkeypatch.setattr(wsireader.annotation_store, "SQLiteStore", TrackedStore)
+    with pytest.raises(ValueError, match="No metadata found"):
+        AnnotationStoreReader(store_path)
+    assert not opened[0].cons
+
+    with pytest.raises(TypeError, match="Stored wsi_meta must be a JSON string"):
+        AnnotationStoreReader(bad_meta_path)
+    assert not opened[1].cons
 
 
 def test_store_reader_base_wsi_str(remote_sample: Callable) -> None:
@@ -2303,11 +2366,28 @@ def test_store_reader_alpha(remote_sample: Callable) -> None:
 
 def test_store_reader_no_types(track_tmp_path: Path, remote_sample: Callable) -> None:
     """Test AnnotationStoreReader with no types."""
-    SQLiteStore(track_tmp_path / "store.db")
+    SQLiteStore(track_tmp_path / "store.db").close()
     wsi_reader = WSIReader.open(remote_sample("svs-1-small"))
-    reader = AnnotationStoreReader(track_tmp_path / "store.db", wsi_reader.info)
-    # shouldn't try to color by type if not present
-    assert reader.renderer.score_prop is None
+    with AnnotationStoreReader(track_tmp_path / "store.db", wsi_reader.info) as reader:
+        # shouldn't try to color by type if not present
+        assert reader.renderer.score_prop is None
+
+
+def test_store_reader_rejects_non_sqlite_store() -> None:
+    """Test AnnotationStoreReader rejects metadata lookup on a non-SQLite store."""
+    with pytest.raises(
+        TypeError, match="Metadata is only available on an SQLite annotation store"
+    ):
+        AnnotationStoreReader(DictionaryStore())
+
+
+def test_store_reader_rejects_non_string_wsi_meta(track_tmp_path: Path) -> None:
+    """Test AnnotationStoreReader rejects wsi_meta that is not a JSON string."""
+    store = SQLiteStore(track_tmp_path / "store.db")
+    store.metadata["wsi_meta"] = {"slide_dimensions": [1, 1]}
+    with pytest.raises(TypeError, match="Stored wsi_meta must be a JSON string"):
+        AnnotationStoreReader(store)
+    store.close()
 
 
 def test_store_reader_info_from_base(
@@ -2319,13 +2399,13 @@ def test_store_reader_info_from_base(
     from a provided base_wsi if the store has no wsi metadata.
 
     """
-    SQLiteStore(track_tmp_path / "store.db")
+    SQLiteStore(track_tmp_path / "store.db").close()
     wsi_reader = WSIReader.open(remote_sample("svs-1-small"))
-    store_reader = AnnotationStoreReader(
+    with AnnotationStoreReader(
         track_tmp_path / "store.db", base_wsi=wsi_reader
-    )
-    # the store reader should have the same metadata as the base wsi
-    assert store_reader.info.mpp[0] == wsi_reader.info.mpp[0]
+    ) as store_reader:
+        # the store reader should have the same metadata as the base wsi
+        assert store_reader.info.mpp[0] == wsi_reader.info.mpp[0]
 
 
 def test_ngff_zattrs_non_micrometer_scale_mpp(
@@ -2344,7 +2424,7 @@ def test_ngff_zattrs_non_micrometer_scale_mpp(
     with Path.open(sample_copy / ".zattrs", "w") as fh:
         json.dump(zattrs, fh, indent=2)
 
-    wsi = wsireader.NGFFWSIReader(sample_copy)
+    wsi = ngff.NGFFWSIReader(sample_copy)
     assert "micrometer" in caplog.text
 
     assert wsi.info.mpp is None
@@ -2363,7 +2443,7 @@ def test_ngff_zattrs_missing_axes_mpp(
     zattrs["multiscales"][0]["axes"] = []
     with Path.open(sample_copy / ".zattrs", "w") as fh:
         json.dump(zattrs, fh, indent=2)
-    wsi = wsireader.NGFFWSIReader(sample_copy)
+    wsi = ngff.NGFFWSIReader(sample_copy)
     assert wsi.info.mpp is None
 
 
@@ -2378,7 +2458,7 @@ def test_ngff_empty_datasets_mpp(track_tmp_path: Path, remote_sample: Callable) 
     zattrs["multiscales"][0]["datasets"] = []
     with Path.open(sample_copy / ".zattrs", "w") as fh:
         json.dump(zattrs, fh, indent=2)
-    wsi = wsireader.NGFFWSIReader(sample_copy)
+    wsi = ngff.NGFFWSIReader(sample_copy)
     assert wsi.info.mpp is None
 
 
@@ -2397,7 +2477,7 @@ def test_ngff_no_scale_transforms_mpp(
         datasets["coordinateTransformations"][0]["type"] = "identity"
     with Path.open(sample_copy / ".zattrs", "w") as fh:
         json.dump(zattrs, fh, indent=2)
-    wsi = wsireader.NGFFWSIReader(sample_copy)
+    wsi = ngff.NGFFWSIReader(sample_copy)
     assert wsi.info.mpp is None
 
 
@@ -2433,7 +2513,7 @@ def test_ngff_missing_multiscales_returns_false(
     del zattrs["multiscales"]
     with Path.open(sample_copy / ".zattrs", "w") as fh:
         json.dump(zattrs, fh, indent=2)
-    assert not wsireader.is_ngff(sample_copy)
+    assert not detection.is_ngff(sample_copy)
 
 
 def test_ngff_wrong_format_metadata(
@@ -2453,7 +2533,7 @@ def test_ngff_wrong_format_metadata(
     with Path.open(sample_copy / ".zattrs", "w") as fh:
         json.dump(zattrs, fh, indent=2)
     with caplog.at_level(logging.WARNING):
-        assert not wsireader.is_ngff(sample_copy)
+        assert not detection.is_ngff(sample_copy)
     assert "must be present and of the correct type" in caplog.text
 
 
@@ -3063,7 +3143,7 @@ def test_get_post_proc_variants() -> None:
 
 def test_post_proc_applied() -> None:
     """Test that post_proc is applied to image region."""
-    reader = wsireader.VirtualWSIReader(np.ones((100, 100, 3), dtype=np.uint8))
+    reader = virtual.VirtualWSIReader(np.ones((100, 100, 3), dtype=np.uint8))
     reader.post_proc = lambda x: x * 0
     region = reader.read_rect((0, 0), (50, 50))
     assert np.all(region == 0)
@@ -3081,7 +3161,7 @@ def test_post_proc_applied() -> None:
     mock_reader = SimpleNamespace(post_proc=mock_post_proc)
 
     # Create a delegate with the mock reader
-    delegate = wsireader.TIFFWSIReaderDelegate.__new__(wsireader.TIFFWSIReaderDelegate)
+    delegate = tiff.TIFFWSIReaderDelegate.__new__(tiff.TIFFWSIReaderDelegate)
     delegate.reader = mock_reader
 
     # Simulate the logic that includes the yellow line
@@ -3093,7 +3173,7 @@ def test_post_proc_applied() -> None:
 
 def test_explicit_none_postproc(sample_svs: Path) -> None:
     """Test explicit None postproc."""
-    reader = wsireader.VirtualWSIReader(
+    reader = virtual.VirtualWSIReader(
         np.ones((100, 100, 3), dtype=np.uint8), post_proc=None
     )
     region = reader.read_bounds((0, 0, 50, 50))
@@ -3122,10 +3202,12 @@ def test_fsspec_json_wsi_reader_instantiation() -> None:
 
     with (
         patch(
-            "tiatoolbox.wsicore.wsireader.base.FsspecJsonWSIReader.is_valid_zarr_fsspec",
+            "tiatoolbox.wsicore.wsireader.factory.is_valid_zarr_fsspec",
             return_value=True,
         ),
-        patch("tiatoolbox.wsicore.wsireader.base.FsspecJsonWSIReader") as mock_reader,
+        patch(
+            "tiatoolbox.wsicore.wsireader.fsspec_json.FsspecJsonWSIReader"
+        ) as mock_reader,
     ):
         WSIReader.open(input_path, mpp, power)
         mock_reader.assert_called_once_with(input_path, mpp=mpp, power=power)
@@ -3134,7 +3216,7 @@ def test_fsspec_json_wsi_reader_instantiation() -> None:
 def test_generate_fsspec_json_file_and_validate(
     sample_svs: Path, track_tmp_path: Path
 ) -> None:
-    """Test generate fsspec json file and validate it."""
+    """Test generate fsspec JSON file and validate it."""
     file_types = ("*.svs",)
 
     files_all = utils.misc.grab_files_from_dir(
@@ -3150,9 +3232,7 @@ def test_generate_fsspec_json_file_and_validate(
 
     assert Path(json_file_path).exists(), "Output JSON file was not created."
 
-    assert FsspecJsonWSIReader.is_valid_zarr_fsspec(json_file_path), (
-        "FSSPEC JSON file is invalid."
-    )
+    assert is_valid_zarr_fsspec(json_file_path), "FSSPEC JSON file is invalid."
 
 
 def test_fsspec_wsireader_info_read(sample_svs: Path, track_tmp_path: Path) -> None:
@@ -3215,17 +3295,17 @@ def test_fsspec_reader_open_invalid_json_file(track_tmp_path: Path) -> None:
     json_path = track_tmp_path / "invalid.json"
     json_path.write_text("{invalid json}")  # Corrupt JSON
 
-    assert not FsspecJsonWSIReader.is_valid_zarr_fsspec(str(json_path))
+    assert not is_valid_zarr_fsspec(str(json_path))
 
 
 def test_fsspec_reader_open_oserror_handling() -> None:
     """Ensure OSError is handled properly.
 
-    Pass non existent JSON to  FsspecJsonWSIReader.is_valid_zarr_fsspec.
+    Pass non-existent JSON to  FsspecJsonWSIReader.is_valid_zarr_fsspec.
 
     """
     with patch("builtins.open", side_effect=OSError("File not found")):
-        result = FsspecJsonWSIReader.is_valid_zarr_fsspec("non_existent.json")
+        result = is_valid_zarr_fsspec("non_existent.json")
 
     assert result is False, "Function should return False for OSError"
 
@@ -3241,7 +3321,7 @@ def test_fsspec_reader_open_pass_empty_json(track_tmp_path: Path) -> None:
     json_path = track_tmp_path / "empty.json"
     json_path.write_text("{}")
 
-    assert not FsspecJsonWSIReader.is_valid_zarr_fsspec(str(json_path))
+    assert not is_valid_zarr_fsspec(str(json_path))
 
 
 def test_fsspec_reader_group_branch(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -3307,8 +3387,12 @@ def test_read_dicom_with_metadata(remote_sample: Callable) -> None:
     assert wsi.info.objective_power == 40.0
 
     wsi = DICOMWSIReader(wsi_path)
+
+    # Trigger _optical_path_sequence access
+    _ = hasattr(wsi.wsi.levels.base_level.datasets[0], "_optical_path_sequence")
+
     # Force delete attribute for objective power.
-    delattr(wsi.wsi.levels.base_level.datasets[0], "OpticalPathSequence")
+    delattr(wsi.wsi.levels.base_level.datasets[0], "_optical_path_sequence")
     wsi._info()
 
     # Assert objective power inferred from mpp.
@@ -3316,11 +3400,22 @@ def test_read_dicom_with_metadata(remote_sample: Callable) -> None:
     assert wsi.info.objective_power == 40.0
 
 
+def test_transformed_reader_df_without_inverse(sample_svs: Path) -> None:
+    """Test displacement lookup before the inverse reader is initialized."""
+    wsi = transformed.TransformedWSIReader(
+        sample_svs, target_img=sample_svs, transform=np.eye(3)
+    )
+    with pytest.raises(
+        ValueError, match="Inverse displacement reader has not been initialized"
+    ):
+        wsi.get_transformed_location_df((0, 0), (1, 1), 0)
+
+
 def test_read_rect_transformedreader_svs_baseline(
     sample_svs: Path, remote_sample: Callable, track_tmp_path: Path
 ) -> None:
     """Test TransformedWSIReader.read_rect with an SVS file at baseline."""
-    wsi = wsireader.TransformedWSIReader(
+    wsi = transformed.TransformedWSIReader(
         sample_svs, target_img=sample_svs, transform=np.eye(3)
     )
     location = SVS_TEST_TISSUE_LOCATION
@@ -3332,7 +3427,7 @@ def test_read_rect_transformedreader_svs_baseline(
     assert im_region.shape == (*size[::-1], 3)
 
     fixed_info = wsi.info
-    wsi2 = wsireader.TransformedWSIReader(
+    wsi2 = transformed.TransformedWSIReader(
         sample_svs, target_img=sample_svs, transform=np.eye(3), fixed_info=fixed_info
     )
     im_region_2 = wsi2.read_rect(location, size, resolution=0, units="level")
@@ -3343,12 +3438,12 @@ def test_read_rect_transformedreader_svs_baseline(
         ValueError,
         match=r"Transform cannot be None. Please provide a valid transformation",
     ):
-        _ = wsireader.TransformedWSIReader(
+        _ = transformed.TransformedWSIReader(
             sample_svs, target_img=sample_svs, transform=None
         )
 
     # Now test MHA displacement field
-    wsi3 = wsireader.TransformedWSIReader(
+    wsi3 = transformed.TransformedWSIReader(
         sample_svs,
         target_img=sample_svs,
         transform=remote_sample("reg_disp_mha_example"),
@@ -3359,7 +3454,7 @@ def test_read_rect_transformedreader_svs_baseline(
     assert im_region.shape == im_region_3.shape
 
     # Now test NPY affine transformation
-    wsi4 = wsireader.TransformedWSIReader(
+    wsi4 = transformed.TransformedWSIReader(
         sample_svs,
         target_img=sample_svs,
         transform=remote_sample("reg_affine_npy_example"),
@@ -3380,7 +3475,7 @@ def test_read_rect_transformedreader_svs_baseline(
     transform_path = track_tmp_path / "new_disp.mha"
     sitk.WriteImage(disp_image, str(transform_path))
 
-    wsi5 = wsireader.TransformedWSIReader(
+    wsi5 = transformed.TransformedWSIReader(
         sample_svs,
         target_img=sample_svs,
         transform=transform_path,
@@ -3392,7 +3487,7 @@ def test_read_rect_transformedreader_svs_baseline(
 
     # Test wrong file type
     with pytest.raises(ValueError, match="Unsupported transformation file format"):
-        wsireader.TransformedWSIReader(
+        transformed.TransformedWSIReader(
             sample_svs,
             target_img=sample_svs,
             transform=sample_svs,
@@ -3407,7 +3502,7 @@ def test_read_bounds_transformedreader_baseline(
     Location coordinate is in baseline (level 0) reference frame.
 
     """
-    wsi = wsireader.TransformedWSIReader(
+    wsi = transformed.TransformedWSIReader(
         sample_svs, target_img=sample_svs, transform=np.eye(3)
     )
 
@@ -3420,7 +3515,7 @@ def test_read_bounds_transformedreader_baseline(
     assert im_region.shape == (*size[::-1], 3)
 
     # Now test MHA displacement field
-    wsi3 = wsireader.TransformedWSIReader(
+    wsi3 = transformed.TransformedWSIReader(
         sample_svs,
         target_img=sample_svs,
         transform=remote_sample("reg_disp_mha_example"),
@@ -3431,7 +3526,7 @@ def test_read_bounds_transformedreader_baseline(
     assert im_region.shape == im_region_3.shape
 
     # Now test NPY affine transformation
-    wsi4 = wsireader.TransformedWSIReader(
+    wsi4 = transformed.TransformedWSIReader(
         sample_svs,
         target_img=sample_svs,
         transform=remote_sample("reg_affine_npy_example"),
@@ -3445,16 +3540,16 @@ def test_read_bounds_transformedreader_baseline(
 def test_wsireader_validate_input_edge_cases() -> None:
     """Test WSIReader._validate_input with various edge cases."""
     # Test with valid inputs
-    WSIReader._validate_input("test.svs")
-    WSIReader._validate_input(Path("test.svs"))
-    WSIReader._validate_input(np.array([1, 2, 3]))
+    _validate_input("test.svs")
+    _validate_input(Path("test.svs"))
+    _validate_input(np.array([1, 2, 3]))
 
     # Test with invalid inputs
     with pytest.raises(TypeError, match="Invalid input"):
-        WSIReader._validate_input(123)
+        _validate_input(123)
 
     with pytest.raises(TypeError, match="Invalid input"):
-        WSIReader._validate_input({"invalid": "dict"})
+        _validate_input({"invalid": "dict"})
 
 
 def test_wsireader_verify_supported_wsi_edge_cases(track_tmp_path: Path) -> None:
@@ -3462,11 +3557,11 @@ def test_wsireader_verify_supported_wsi_edge_cases(track_tmp_path: Path) -> None
     # Test with unsupported extension
     unsupported_file = track_tmp_path / "test.xyz"
     with pytest.raises(FileNotSupportedError, match="not a supported file format"):
-        WSIReader.verify_supported_wsi(unsupported_file)
+        verify_supported_wsi(unsupported_file)
 
     # Test with no extension
     no_ext_file = track_tmp_path / "test"
-    WSIReader.verify_supported_wsi(no_ext_file)
+    verify_supported_wsi(no_ext_file)
 
 
 def test_wsireader_handle_virtual_wsi_edge_cases(track_tmp_path: Path) -> None:
@@ -3502,7 +3597,7 @@ def test_wsireader_special_cases_coverage(track_tmp_path: Path) -> None:
         ValueError,
         match="No metadata found in store",
     ):
-        WSIReader._handle_special_cases(db_file, db_file, None, None, None, info=None)
+        _handle_special_cases(db_file, db_file, None, None, None, info=None)
 
 
 def test_wsireader_get_post_proc_edge_cases() -> None:
@@ -3565,6 +3660,13 @@ def test_wsireader_find_tile_params_edge_cases(sample_svs: Path) -> None:
     with pytest.raises(ValueError, match="integer multiple"):
         wsi._find_tile_params(3.7)
 
+    # Missing objective power cannot determine tile parameters
+    _info = deepcopy(wsi.info)
+    _info.objective_power = None
+    wsi._m_info = _info
+    with pytest.raises(ValueError, match="without objective power"):
+        wsi._find_tile_params(5)
+
 
 def test_wsireader_check_unit_conversion_integrity_edge_cases() -> None:
     """Test _check_unit_conversion_integrity with various inputs."""
@@ -3599,6 +3701,36 @@ def test_wsireader_prepare_output_dict_edge_cases(sample_svs: Path) -> None:
     result = wsi._prepare_output_dict("mpp", 0.5, (0.25, 0.25), 40.0)
     assert "mpp" in result
     assert np.array_equal(result["mpp"], np.array([0.5, 0.5]))
+
+    # mpp path with no baseline power skips power conversion
+    result = wsi._prepare_output_dict("mpp", 0.5, (0.25, 0.25), None)
+    assert result["power"] is None
+    assert result["baseline"] == pytest.approx(0.5)
+
+    # when baseline metadata is missing
+    with pytest.raises(ValueError, match="Missing 'mpp'"):
+        wsi._prepare_output_dict("mpp", 0.5, None, 40.0)
+    with pytest.raises(ValueError, match="Missing 'objective_power'"):
+        wsi._prepare_output_dict("power", 20.0, (0.25, 0.25), None)
+
+
+def test_as_ndarray_proc_requires_callable() -> None:
+    """Test _as_ndarray_proc rejects non-callable values."""
+
+    def identity(x: np.ndarray) -> np.ndarray:
+        """Identity post-processor."""
+        return x
+
+    assert _as_ndarray_proc(identity) is identity
+    with pytest.raises(TypeError, match="Expected a callable post-processor"):
+        _as_ndarray_proc(123)
+
+
+def test_wsireader_meta_file_path_virtual() -> None:
+    """Test meta_file_path for VirtualWSIReader with array input."""
+    wsi = VirtualWSIReader(np.ones((8, 8, 3), dtype=np.uint8))
+    assert wsi.input_path is None
+    assert wsi.meta_file_path is None
 
 
 def test_arrayview_edge_cases() -> None:
@@ -3728,19 +3860,20 @@ def test_wsireader_read_region_edge_cases(sample_svs: Path) -> None:
         assert region.shape == (25, 25, 3)
 
 
+def test_is_dicom(monkeypatch: pytest.MonkeyPatch, track_tmp_path: Path) -> None:
+    """Test is_dicom function."""
+    path = track_tmp_path / "test.dcm"
+    path.touch()
+
+    mock_open = Mock(return_value=object())
+    monkeypatch.setattr(WsiDicom, "open", mock_open)
+
+    assert is_dicom(path)
+    mock_open.assert_called_once_with(path)
+
+
 def test_is_dicom_edge_cases(track_tmp_path: Path) -> None:
     """Test is_dicom function with edge cases."""
-    # Test with .dcm file
-    dcm_file = track_tmp_path / "test.dcm"
-    dcm_file.touch()
-    assert is_dicom(dcm_file)
-
-    # Test with directory containing .dcm files
-    dcm_dir = track_tmp_path / "dcm_dir"
-    dcm_dir.mkdir()
-    (dcm_dir / "test.dcm").touch()
-    assert is_dicom(dcm_dir)
-
     # Test with non-dcm file
     txt_file = track_tmp_path / "test.txt"
     txt_file.touch()
@@ -3750,6 +3883,11 @@ def test_is_dicom_edge_cases(track_tmp_path: Path) -> None:
     empty_dir = track_tmp_path / "empty_dir"
     empty_dir.mkdir()
     assert not is_dicom(empty_dir)
+
+    fake_dcm_dir = track_tmp_path / "fake.dcm"
+    fake_dcm_dir.mkdir()
+
+    assert not is_dicom(fake_dcm_dir)
 
 
 def test_tiffwsireader_color_parsing_edge_cases(sample_ome_tiff: Path) -> None:
@@ -3785,14 +3923,14 @@ def test_virtualwsireader_mode_detection_edge_cases() -> None:
     """Test VirtualWSIReader mode detection with various image types."""
     # Test with 2D image (should set mode to 'feature')
     img_2d = np.ones((100, 100), dtype=np.uint8)
-    with patch("tiatoolbox.wsicore.wsireader.base.logger") as mock_logger:
+    with patch("tiatoolbox.wsicore.wsireader.virtual.logger") as mock_logger:
         wsi = VirtualWSIReader(img_2d, mode="rgb")
         mock_logger.warning.assert_called()
         assert wsi.mode == "feature"
 
     # Test with 5-channel image (should set mode to 'feature')
     img_5ch = np.ones((100, 100, 5), dtype=np.uint8)
-    with patch("tiatoolbox.wsicore.wsireader.base.logger") as mock_logger:
+    with patch("tiatoolbox.wsicore.wsireader.virtual.logger") as mock_logger:
         wsi = VirtualWSIReader(img_5ch, mode="rgb")
         mock_logger.warning.assert_called()
         assert wsi.mode == "feature"
@@ -3811,7 +3949,7 @@ def test_openslide_estimate_mpp_edge_cases() -> None:
         "tiff.ResolutionUnit": "inch",
         # Missing YResolution
     }
-    with patch("tiatoolbox.wsicore.wsireader.base.logger") as mock_logger:
+    with patch("tiatoolbox.wsicore.wsireader.openslide.logger") as mock_logger:
         result = OpenSlideWSIReader._estimate_mpp(props)
         mock_logger.warning.assert_called()
         assert result is None
@@ -3972,6 +4110,13 @@ def test_tiffwsireader_get_colors_from_meta_edge_cases(sample_ome_tiff: Path) ->
     assert wsi._get_colors_from_meta() is None
     assert pp.__dict__ == before
 
+    # Missing Description / raw metadata returns early
+    wsi._m_info = SimpleNamespace(raw=None)
+    assert wsi._get_colors_from_meta() is None
+    wsi._m_info = SimpleNamespace(raw={})
+    assert wsi._get_colors_from_meta() is None
+    assert pp.__dict__ == before
+
 
 def test_wsireader_save_tiles_edge_cases(
     sample_svs: Path, track_tmp_path: Path
@@ -3991,6 +4136,16 @@ def test_wsireader_save_tiles_edge_cases(
     # Check that PNG files were created
     output_dir = track_tmp_path / "test_png_tiles" / wsi.input_path.name
     assert any(f.suffix == ".png" for f in output_dir.iterdir())
+
+    # Array-backed virtual readers have no file path
+    virtual_wsi = VirtualWSIReader(np.ones((8, 8, 3), dtype=np.uint8))
+    with pytest.raises(ValueError, match="without a file path input"):
+        virtual_wsi.save_tiles(
+            output_dir=str(track_tmp_path / "test_virtual_tiles"),
+            tile_objective_value=5,
+            tile_read_size=(4, 4),
+            verbose=False,
+        )
 
 
 def test_wsireader_tissue_mask_edge_cases(sample_svs: Path) -> None:
@@ -4038,29 +4193,27 @@ def test_wsireader_find_read_bounds_params_edge_cases(sample_svs: Path) -> None:
 def test_wsireader_try_methods_comprehensive() -> None:
     """Test WSIReader.try_* methods comprehensively."""
     # Test try_dicom with non-DICOM path
-    result = WSIReader.try_dicom(Path("test.txt"), None, None, None)
+    result = try_dicom(Path("test.txt"), None, None, None)
     assert result is None
 
     # Test try_fsspec with invalid input
-    result = WSIReader.try_fsspec("invalid.txt", None, None)
+    result = try_fsspec("invalid.txt", None, None)
     assert result is None
 
     # Test try_annotation_store with non-.db file
-    result = WSIReader.try_annotation_store(Path("test.txt"), ".txt", None, {})
+    result = try_annotation_store(Path("test.txt"), ".txt", None, {})
     assert result is None
 
     # Test try_ngff with non-.zarr file
-    result = WSIReader.try_ngff(Path("test.txt"), ".txt", None, None)
+    result = try_ngff(Path("test.txt"), ".txt", None, None)
     assert result is None
 
     # Test try_ome_tiff with non-OME file
-    result = WSIReader.try_ome_tiff(
-        Path("test.txt"), [".txt"], ".txt", None, None, None
-    )
+    result = try_ome_tiff(Path("test.txt"), [".txt"], ".txt", None, None, None)
     assert result is None
 
     # Test try_tiff with non-TIFF file
-    result = WSIReader.try_tiff(Path("test.txt"), ".txt", None, None, None)
+    result = try_tiff(Path("test.txt"), ".txt", None, None, None)
     assert result is None
 
 
@@ -4097,6 +4250,7 @@ def test_virtualwsireader_info_edge_cases() -> None:
 
 
 def test_tiffwsireader_parse_svs_tag_edge_cases() -> None:
+    # skipcq: FLK-D202  # noqa: ERA001
     """Test TIFFWSIReaderDelegate.parse_svs_tag with edge cases."""
 
     # Create a mock TiffPages object
@@ -4254,7 +4408,7 @@ def test_canonical_shape_handles_cyx_and_syx() -> None:
 def test_virtual_read_rect_resolution_coord_space_roundtrip() -> None:
     """Test VirtualWSIReader read_rect with resolution coord_space."""
     img = np.arange(0, 32 * 32 * 4, dtype=np.uint8).reshape(32, 32, 4)
-    v = wsireader.VirtualWSIReader(img)
+    v = virtual.VirtualWSIReader(img)
     r1 = v.read_rect((0, 0), (8, 8), coord_space="resolution")
     r2 = v.read_bounds((0, 0, 8, 8))
     assert np.array_equal(r1, r2)
@@ -4263,13 +4417,13 @@ def test_virtual_read_rect_resolution_coord_space_roundtrip() -> None:
 class TestTryOpenSlide:
     """Unit tests for the WSIReader.try_openslide static method."""
 
-    @patch("tiatoolbox.wsicore.wsireader.base.OpenSlideWSIReader")
+    @patch("tiatoolbox.wsicore.wsireader.openslide.OpenSlideWSIReader")
     def test_tiff_suffix_success(self, mock_reader: MagicMock) -> None:
         """Test that a valid TIFF file results in an OpenSlideWSIReader instance."""
         mock_instance = MagicMock()
         mock_reader.return_value = mock_instance
 
-        result: OpenSlideWSIReader | None = WSIReader.try_openslide(
+        result: OpenSlideWSIReader | None = try_openslide(
             input_path=Path("sample.tif"),
             last_suffix=".tif",
             mpp=(0.5, 0.5),
@@ -4283,12 +4437,12 @@ class TestTryOpenSlide:
         )
         assert result is mock_instance
 
-    @patch("tiatoolbox.wsicore.wsireader.base.OpenSlideWSIReader")
+    @patch("tiatoolbox.wsicore.wsireader.openslide.OpenSlideWSIReader")
     def test_tiff_suffix_raises_openslide_error(self, mock_reader: MagicMock) -> None:
         """Test that OpenSlide errors are caught and the function returns None."""
         mock_reader.side_effect = openslide.OpenSlideError("bad file")
 
-        result: OpenSlideWSIReader | None = WSIReader.try_openslide(
+        result: OpenSlideWSIReader | None = try_openslide(
             input_path=Path("bad.tiff"),
             last_suffix=".tiff",
             mpp=None,
@@ -4351,3 +4505,140 @@ def test_handle_tiff_wsi_returns_none_when_no_handlers_match(
 def test_is_url(input_path: str | Path, *, expected: bool) -> None:
     """Verify that is_url correctly identifies URLs and ignores local paths."""
     assert is_url(input_path) is expected
+
+
+def test_is_ngff_keyerror_returns_false(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test is_ngff returns False when attrs access raises KeyError."""
+
+    class BrokenAttrs(dict):
+        """Dummy BrokenAttrs."""
+
+        def get(self, key, default=None) -> None:  # noqa: ANN001, ARG002
+            """Dummy get function raises error."""
+            raise KeyError(key)
+
+    class MockAttrs:
+        """Dummy MockAttrs."""
+
+        @staticmethod
+        def asdict() -> BrokenAttrs:
+            """Dummy asdict, returns BrokenAttrs."""
+            return BrokenAttrs()
+
+    class MockGroup:
+        """Mock Group."""
+
+        attrs = MockAttrs()
+
+    monkeypatch.setattr(
+        zarr,
+        "open",
+        lambda *args, **kwargs: MockGroup(),  # noqa: ARG005
+    )
+
+    # Make isinstance(zarr_group, zarr.Group) pass
+    monkeypatch.setattr(
+        zarr,
+        "Group",
+        MockGroup,
+    )
+
+    assert is_ngff("dummy.zarr") is False
+
+
+def test_is_valid_zarr_not_str_path() -> None:
+    """Tests is_valid_zarr_fsspec if not str or path."""
+    assert not is_valid_zarr_fsspec(np.zeros(0))
+
+
+class FakeLevels:
+    """Minimal iterable levels object."""
+
+    def __init__(
+        self,
+        levels: list[object],
+        base_level: object,
+    ) -> None:
+        """Initialize container with fake levels."""
+        self._levels = levels
+        self.base_level = base_level
+
+    def __iter__(self) -> Iterator[object]:
+        """Iterate over levels."""
+        return iter(self._levels)
+
+    def __getitem__(self, idx: int) -> object:
+        """Get level by index."""
+        return self._levels[idx]
+
+    def __len__(self) -> int:
+        """Return number of levels."""
+        return len(self._levels)
+
+
+def test_dicom_info_without_optical_path_sequence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test metadata extraction when optical path sequence is absent."""
+    reader = DICOMWSIReader.__new__(DICOMWSIReader)
+
+    dataset = SimpleNamespace(
+        pixel_spacing=SimpleNamespace(
+            width=0.0005,
+            height=0.0005,
+        ),
+        _optical_path_sequence=[],
+        base_metadata=SimpleNamespace(
+            equipment=SimpleNamespace(
+                manufacturer="TestVendor",
+            ),
+        ),
+    )
+
+    level0 = SimpleNamespace(
+        size=SimpleNamespace(
+            width=1000,
+            height=500,
+        ),
+        datasets=[dataset],
+        level=0,
+    )
+
+    level1 = SimpleNamespace(
+        size=SimpleNamespace(
+            width=500,
+            height=250,
+        ),
+        level=1,
+    )
+
+    reader.wsi = SimpleNamespace(
+        levels=FakeLevels(
+            levels=[level0, level1],
+            base_level=level0,
+        ),
+    )
+
+    reader.input_path = "dummy.dcm"
+
+    def _fake_estimate_mpp_objective_power(
+        objective_power: float | None,
+        mpp: tuple[float, float],
+    ) -> tuple[float, tuple[float, float]]:
+        """Return deterministic objective power."""
+        assert objective_power is None
+        return 20.0, mpp
+
+    monkeypatch.setattr(
+        reader,
+        "_estimate_mpp_objective_power",
+        _fake_estimate_mpp_objective_power,
+    )
+
+    info = reader._info()
+
+    assert info.objective_power == 20.0
+    assert info.vendor == "TestVendor"
+    assert info.slide_dimensions == (1000, 500)

@@ -5,15 +5,16 @@ from __future__ import annotations
 import copy
 import logging
 import shutil
+from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Unpack
 
 import dask.array as da
 import numpy as np
 import pytest
 import torch
 import torchvision.models as torch_models
-from typing_extensions import Unpack
+import zarr
 
 from tiatoolbox.models.architecture import (
     fetch_pretrained_weights,
@@ -29,6 +30,8 @@ from tiatoolbox.models.engine.engine_abc import (
 from tiatoolbox.models.engine.io_config import ModelIOConfigABC
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from tiatoolbox.wsicore import WSIReaderParams
 
 device = "cuda:0" if torch.cuda.is_available() else "cpu"
@@ -608,3 +611,190 @@ class TestEngineABC(EngineABC):
             save_path,
             **kwargs,
         )
+
+
+@dataclass
+class FakeReaderInfo:
+    """Minimal fake reader-info object with an ``as_dict`` method."""
+
+    meta: dict[str, object]
+
+    def as_dict(self) -> dict[str, object]:
+        """Return the fake WSI metadata."""
+        return self.meta
+
+
+@dataclass
+class FakeDataset:
+    """Minimal fake dataset exposing the attributes used by the helper."""
+
+    units: str
+    resolution: float | np.ndarray
+    reader_info: FakeReaderInfo
+
+
+@dataclass
+class FakeDataLoader:
+    """Minimal fake dataloader exposing a dataset attribute."""
+
+    dataset: FakeDataset
+
+
+@pytest.mark.parametrize(
+    ("units", "resolution", "meta", "expected"),
+    [
+        (
+            "mpp",
+            np.array([0.5, 0.25], dtype=np.float32),
+            {"mpp": np.array([0.25, 0.125], dtype=np.float32)},
+            (2.0, 2.0),
+        ),
+        (
+            "level",
+            1,
+            {"level_downsamples": {1: 4.0}},
+            (4.0, 4.0),
+        ),
+        (
+            "power",
+            10.0,
+            {"objective_power": 20.0},
+            (2.0, 2.0),
+        ),
+        (
+            "baseline",
+            12.5,
+            {},
+            12.5,
+        ),
+    ],
+)
+def test_calculate_scale_factor_branches(
+    units: str,
+    resolution: float | np.ndarray,
+    meta: dict[str, object],
+    expected: tuple[float, float] | float,
+) -> None:
+    """Cover all branches of ``_calculate_scale_factor``."""
+    dataloader = FakeDataLoader(
+        dataset=FakeDataset(
+            units=units,
+            resolution=resolution,
+            reader_info=FakeReaderInfo(meta=meta),
+        )
+    )
+
+    result = EngineABC._calculate_scale_factor(dataloader)  # type: ignore[arg-type]
+    assert result == expected
+
+
+def test_save_predictions_as_zarr_existing_task_group(
+    monkeypatch: pytest.MonkeyPatch,
+    track_tmp_path: Path,
+) -> None:
+    """Test skipping existing keys within an existing task group."""
+    eng = TestEngineABC(model="alexnet-kather100k")
+
+    save_path = track_tmp_path / "multitask.zarr"
+
+    root = zarr.open_group(save_path, mode="w")
+
+    task_group = root.create_group("nuclei_segmentation")
+
+    task_group.create_array(
+        "predictions",
+        data=np.array([1, 2, 3], dtype=np.uint8),
+    )
+
+    processed_predictions = {
+        "predictions": da.from_array(
+            np.array([9, 9, 9], dtype=np.uint8),
+        ),
+        "probabilities": da.from_array(
+            np.array([[0.1, 0.9]], dtype=np.float32),
+        ),
+    }
+
+    received_keys: list[str] = []
+
+    def _fake_get_tasks_for_saving_zarr(
+        dask_output: da.Array,
+        key: str,
+        task_name: str | None,
+        save_path: Path,
+        write_tasks: list,
+    ) -> list:
+        """Record keys requested for writing."""
+        _ = dask_output, task_name, save_path
+        received_keys.append(key)
+        return write_tasks
+
+    monkeypatch.setattr(
+        eng,
+        "_get_tasks_for_saving_zarr",
+        _fake_get_tasks_for_saving_zarr,
+    )
+
+    monkeypatch.setattr(
+        "tiatoolbox.models.engine.engine_abc.tqdm_dask_progress_bar",
+        lambda **_: None,
+    )
+
+    eng.save_predictions_as_zarr(
+        processed_predictions=processed_predictions,
+        save_path=save_path,
+        keys_to_compute=["predictions", "probabilities"],
+        task_name="nuclei_segmentation",
+    )
+
+    # Existing task-group key should be filtered out.
+    assert received_keys == ["probabilities"]
+
+
+def test_infer_patches_non_torch_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test infer_patches when model is not a torch.nn.Module."""
+    predictor = TestEngineABC(model="alexnet-kather100k")
+
+    class FakeModel:
+        """Model which is not derived from torch.nn.Module."""
+
+    predictor.model = FakeModel()
+
+    probabilities = np.array(
+        [[0.1, 0.9]],
+        dtype=np.float32,
+    )
+
+    def _fake_infer_batch(
+        model: object,
+        batch_data: np.ndarray,
+        *,
+        device: str,
+    ) -> np.ndarray:
+        _ = model, batch_data, device
+        return probabilities
+
+    def _fake_get_model_attr(attr_name: str) -> Callable:
+        _ = attr_name
+        return _fake_infer_batch
+
+    monkeypatch.setattr(
+        predictor,
+        "_get_model_attr",
+        _fake_get_model_attr,
+    )
+
+    dataloader = [
+        {
+            "image": np.zeros((1, 4, 4, 3), dtype=np.float32),
+        },
+    ]
+
+    output = predictor.infer_patches(
+        dataloader=dataloader,  # type: ignore[arg-type]
+        return_coordinates=False,
+    )
+
+    assert "probabilities" in output

@@ -12,6 +12,7 @@ from defusedxml import ElementTree
 from tiatoolbox import utils
 from tiatoolbox.utils import postproc_defs
 from tiatoolbox.wsicore import wsireader
+from tiatoolbox.wsicore.wsireader import ngff, tiff, virtual
 
 
 def test_multichannel_basic_read() -> None:
@@ -27,7 +28,7 @@ def test_multichannel_basic_read() -> None:
 
     # By default, the VirtualWSIReader will detect "feature" mode for
     # non-RGB(A) shapes and will not apply the auto post-processing.
-    v_wsi = wsireader.VirtualWSIReader(img, info=meta)
+    v_wsi = virtual.VirtualWSIReader(img, info=meta)
     out = v_wsi.read_rect((0, 0), (16, 16))
     assert isinstance(out, np.ndarray)
     assert out.ndim == 3
@@ -51,7 +52,7 @@ def test_ngff_multichannel_read(remote_sample: callable) -> None:
 
     """
     ngff_path = remote_sample("ngff-1")
-    wsi = wsireader.NGFFWSIReader(ngff_path)
+    wsi = ngff.NGFFWSIReader(ngff_path)
 
     # Read a tiny region to avoid heavy IO
     size = (8, 8)
@@ -77,7 +78,7 @@ def test_read_multi_channel(source_image: Path) -> None:
 
     new_img_size = new_img_array.shape[:2][::-1]
     meta = wsireader.WSIMeta(slide_dimensions=new_img_size, axes="YXS", mpp=(0.5, 0.5))
-    wsi = wsireader.VirtualWSIReader(new_img_array, info=meta)
+    wsi = virtual.VirtualWSIReader(new_img_array, info=meta)
 
     region = wsi.read_rect(
         location=(0, 0),
@@ -110,8 +111,8 @@ def test_visualise_multi_channel(
 
     monkeypatch.setattr(utils.transforms, "background_composite", fake_bg_composite)
 
-    wsi = wsireader.TIFFWSIReader(sample_qptiff, post_proc="auto")
-    wsi2 = wsireader.TIFFWSIReader(sample_qptiff, post_proc=None)
+    wsi = tiff.TIFFWSIReader(sample_qptiff, post_proc="auto")
+    wsi2 = tiff.TIFFWSIReader(sample_qptiff, post_proc=None)
 
     region = wsi.read_rect(location=(0, 0), size=(50, 100))
     region2 = wsi2.read_rect(location=(0, 0), size=(50, 100))
@@ -127,13 +128,13 @@ def test_visualise_multi_channel(
 
 def test_tiff_post_proc_auto_is_multichannel(sample_qptiff: Path) -> None:
     """Test that post_proc='auto' yields MultichannelToRGB for multiplex images."""
-    r = wsireader.TIFFWSIReader(sample_qptiff, post_proc="auto")
+    r = tiff.TIFFWSIReader(sample_qptiff, post_proc="auto")
     assert isinstance(r.post_proc, postproc_defs.MultichannelToRGB)
 
 
 def test_get_post_proc_variants() -> None:
     """Test different branches of get_post_proc method."""
-    reader = wsireader.VirtualWSIReader(np.zeros((10, 10, 3)))
+    reader = virtual.VirtualWSIReader(np.zeros((10, 10, 3)))
 
     assert callable(reader.get_post_proc(lambda x: x))
     assert reader.get_post_proc(None) is None
@@ -165,8 +166,8 @@ def test_tiff_ome_channel_color_parsing_minimal_xml() -> None:
     root = ElementTree.fromstring(OME_MINI)
 
     # Private, but stable on the TIFF path:
-    parse_channels = wsireader.TIFFWSIReader._parse_channel_data  # type: ignore[attr-defined]
-    build_dict = wsireader.TIFFWSIReader._build_color_dict  # type: ignore[attr-defined]
+    parse_channels = tiff.TIFFWSIReader._parse_channel_data  # type: ignore[attr-defined]
+    build_dict = tiff.TIFFWSIReader._build_color_dict  # type: ignore[attr-defined]
 
     # Derive namespace from the root tag: "{uri}OME" -> uri
     if root.tag.startswith("{") and "}":
