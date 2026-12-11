@@ -151,9 +151,9 @@ List of Jupyter notebooks demonstrating how to train models with the training pa
 
 Shows how to train a patch classifier using the new training package in `tiatoolbox.models.training` for the folder-based classification setup, where each class corresponds to a subfolder of patches. The notebook covers dataset construction with the model's preprocessing, index-based splits with `split_indices`, explicit optimizer/scheduler setup, trainer configuration, checkpointing, resuming training from `last.ckpt`, and whole-slide inference with the model rebuilt by `load_trained_model`.
 
-### 2. Training Tissue Segmentation from Slide + Annotation Store Pairs ([02-training-slide-annotation-segmentation](./training-pipelines/02-training-slide-annotation-segmentation.ipynb))
+### 2. Training Breast Cancer Tissue Segmentation on BCSS ([02-training-slide-annotation-segmentation](./training-pipelines/02-training-slide-annotation-segmentation.ipynb))
 
-Shows how to train a semantic segmentation model directly from whole-slide images and paired TIAToolbox annotation stores using `SlideAnnotationPatchDataset`. The notebook demonstrates building baseline-coordinate tissue annotations from `WSIReader.tissue_mask()`, labelling and balancing patches from those annotations, training at 2 mpp, running WSI inference with `SemanticSegmentor`, and comparing predicted vs. reference tissue masks side-by-side.
+Trains a five-class U-Net on the BCSS breast cancer dataset using `SlideAnnotationPatchDataset`. The notebook downloads the [prepared BCSS archive](https://huggingface.co/datasets/TIACentre/TIAToolBox_Remote_Samples/blob/main/datasets/bcss_0.5mpp.zip), which contains 151 regions as 0.5 µm/pixel TIFFs with paired SQLite annotation stores. The notebook extracts patches at 1 µm/pixel, holds out six collection sites for validation, balances training patches and evaluates tiled predictions on a held-out region using Dice and IoU. The [sample preparation script](./training-pipelines/prepare_bcss.py) downloads and converts the original images and masks.
 
 ### 3. Training KongNet on PanNuke ([03-training-kongnet-pannuke](./training-pipelines/03-training-kongnet-pannuke.ipynb))
 

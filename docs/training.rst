@@ -26,8 +26,9 @@ Three example notebooks walk through complete training runs:
 - :doc:`_notebooks/jnb/training-pipelines/01-training-patch-folder-classification`: a patch
   classifier trained from per-class folders, with checkpointing, resuming and
   whole-slide inference.
-- :doc:`_notebooks/jnb/training-pipelines/02-training-slide-annotation-segmentation`: tissue
-  segmentation trained directly from whole-slide images and annotation stores.
+- :doc:`_notebooks/jnb/training-pipelines/02-training-slide-annotation-segmentation`: five-class BCSS
+  breast cancer tissue segmentation from image regions and paired annotation stores,
+  with patient-level validation.
 - :doc:`_notebooks/jnb/training-pipelines/03-training-kongnet-pannuke`: a multi-head KongNet nucleus
   model trained on PanNuke patches with ``StructuredDenseTask``.
 
