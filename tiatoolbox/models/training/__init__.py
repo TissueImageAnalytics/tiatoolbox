@@ -9,24 +9,24 @@ Training guide for input/loss contracts, extension points and resume.
 
 """
 
-from tiatoolbox.models.training.augmentations import (
+from .augmentations import (
     TrainingAugmentationPreset,
     get_augmentation,
 )
-from tiatoolbox.models.training.config import TrainerConfig
-from tiatoolbox.models.training.datasets import (
+from .config import TrainerConfig
+from .datasets import (
     PatchAnnotationDataset,
     PatchFolderClassificationDataset,
     PatchMaskPairDataset,
     SlideAnnotationPatchDataset,
 )
-from tiatoolbox.models.training.export import ModelExport, load_trained_model
-from tiatoolbox.models.training.samplers import (
+from .export import ModelExport, load_trained_model
+from .samplers import (
     ClassBalancedIndexSampler,
     GroupedBlockSampler,
     generate_slide_patch_coordinates,
 )
-from tiatoolbox.models.training.targets import (
+from .targets import (
     AnnotationQuery,
     BinaryDiskTargetBuilder,
     BoundaryTargetBuilder,
@@ -39,18 +39,18 @@ from tiatoolbox.models.training.targets import (
     StackedTargetBuilder,
     TargetBuilderABC,
 )
-from tiatoolbox.models.training.tasks import (
+from .tasks import (
     ClassificationTask,
     DenseHeadSpec,
     SegmentationTask,
     StructuredDenseTask,
     TrainingTaskABC,
 )
-from tiatoolbox.models.training.trainer import (
+from .trainer import (
     Trainer,
     set_seed,
 )
-from tiatoolbox.models.training.utils import split_indices
+from .utils import split_indices
 
 __all__ = [
     "AnnotationQuery",
