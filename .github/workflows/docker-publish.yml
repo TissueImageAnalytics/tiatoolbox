@@ -1,15 +1,29 @@
 name: Publish Dockers
 on:
-  workflow_dispatch
+  workflow_dispatch:
 
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: TissueImageAnalytics/tiatoolbox
   image: ghcr.io/tissueimageanalytics/tiatoolbox
-  TOOLBOX_VER: 2.2.1
 
 jobs:
+  get-version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read_toml.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract version from pyproject.toml
+        id: read_toml
+        run: |
+          VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
   build-and-push-image:
+    needs: get-version
     runs-on: ubuntu-latest
     strategy:
       fail-fast: true
@@ -26,13 +40,13 @@ jobs:
           - dockerfile: ./docker/3.14/Debian/Dockerfile
             mtag: py3.14-debian
           - dockerfile: ./docker/3.14/Ubuntu/Dockerfile
-            mtag: py3.15-ubuntu
+            mtag: py3.14-ubuntu
           - dockerfile: ./docker/3.15/Debian/Dockerfile
             mtag: py3.15-debian
           - dockerfile: ./docker/3.15/Ubuntu/Dockerfile
             mtag: py3.15-ubuntu
-          - dockerfile: ./docker/3.15/Ubuntu/Dockerfile
-            mtag: latest
+            is_latest: true
+
     permissions:
       contents: read
       packages: write
@@ -40,29 +54,24 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Log in to the Container registry
         uses: docker/login-action@f054a8b539a109f9f41c372932f1ae047eff08c9
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN  }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publishing with 'latest' tag
-        if: contains(matrix.mtag, 'latest')
+      - name: Build and push Docker images
         uses: docker/build-push-action@ad44023a93711e3deb337508980b4b5e9bcdc5dc
         with:
           context: .
           file: ${{ matrix.dockerfile }}
+          pull: true
           push: true
-          tags: "${{ env.image }}:${{ matrix.mtag }}"
-
-      - name: Publishing with explicit tags
-        if: ${{ !contains(matrix.mtag, 'latest') }}
-        uses: docker/build-push-action@ad44023a93711e3deb337508980b4b5e9bcdc5dc
-        with:
-          context: .
-          file: ${{ matrix.dockerfile }}
-          push: true
-          tags: "${{ env.image }}:${{ env.TOOLBOX_VER }}-${{ matrix.mtag }}"
+          build-args: |
+            TOOLBOX_VER=${{ needs.get-version.outputs.version }}
+          tags: |
+            ${{ env.image }}:${{ needs.get-version.outputs.version }}-${{ matrix.mtag }}
+            ${{ matrix.is_latest && format('{0}:latest', env.image) || '' }}
