@@ -6,7 +6,7 @@ import logging
 import math
 from numbers import Number
 from pathlib import Path
-from typing import TYPE_CHECKING, TypedDict, Unpack, overload
+from typing import TYPE_CHECKING, Self, TypedDict, Unpack, overload
 
 import numpy as np
 import openslide
@@ -377,6 +377,21 @@ class WSIReader:
 
         """
         self._m_info = meta
+
+    def close(self: WSIReader) -> None:
+        """Release native file handles; the reader is unusable afterwards.
+
+        Readers without open handles, such as in-memory readers, do nothing.
+        Readers also work as context managers that close on exit.
+        """
+
+    def __enter__(self) -> Self:
+        """Return this reader, to be closed when the context exits."""
+        return self
+
+    def __exit__(self: WSIReader, *args: object) -> None:
+        """Close the reader's native handles."""
+        self.close()
 
     def get_post_proc(
         self: WSIReader,
