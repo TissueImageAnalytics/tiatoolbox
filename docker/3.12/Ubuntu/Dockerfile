@@ -1,29 +1,26 @@
-FROM ubuntu:24.04 AS builder-image
+FROM ubuntu:24.04
 
-# To avoid tzdata blocking the build with frontend questions
-ENV DEBIAN_FRONTEND=noninteractive
+ENV DEBIAN_FRONTEND=noninteractive \
+    VIRTUAL_ENV=/venv \
+    PATH="/venv/bin:$PATH"
 
-# Install python3.12
-RUN apt-get update && \
-    apt install software-properties-common -y &&\
-    add-apt-repository ppa:deadsnakes/ppa -y && apt update &&\
-    apt-get install -y --no-install-recommends python3.12-venv &&\
-    apt-get install libpython3.12-dev -y &&\
-    apt-get install python3.12-dev -y &&\
-    apt-get install build-essential -y &&\
-    apt-get clean && rm -rf /var/lib/apt/lists/*
+ARG TOOLBOX_VER
 
-# Add env to PATH
-RUN python3.12 -m venv /venv
-ENV PATH=/venv/bin:$PATH
-
-# install TIAToolbox and its requirements
-RUN apt-get update && apt-get install --no-install-recommends -y \
-    libopenjp2-7-dev libopenjp2-tools \
-    sqlite3 libsqlite3-0 \
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3.12 \
+    python3.12-venv \
+    python3.12-dev \
+    build-essential \
+    libopenjp2-7-dev \
+    libopenjp2-tools \
+    sqlite3 \
+    libsqlite3-0 \
     libgl1 \
-    && apt-get clean && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir tiatoolbox
+    libglib2.0-0t64 \
+    && python3.12 -m venv /venv \
+    && pip install --no-cache-dir "tiatoolbox${TOOLBOX_VER:+==${TOOLBOX_VER}}" \
+    && apt-get purge -y --auto-remove build-essential python3.12-dev \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
-# activate virtual environment
-ENV VIRTUAL_ENV=/venv
+ENTRYPOINT ["/bin/bash"]
