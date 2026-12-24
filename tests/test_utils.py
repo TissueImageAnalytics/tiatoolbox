@@ -198,6 +198,17 @@ def test_background_composite() -> None:
     assert np.all(im[:, :, 3] == 255)
 
 
+def test_rgb2od_input_unchanged() -> None:
+    """Test that rgb2od does not modify the input image."""
+    img = np.array([[[0, 1, 255], [0, 128, 64]]], dtype=np.uint8)
+    img_copy = img.copy()
+    od = utils.transforms.rgb2od(img)
+    assert np.array_equal(img, img_copy)
+    # zeros are treated as ones
+    expected = np.maximum(-np.log(np.maximum(img_copy, 1) / 255), 1e-6)
+    assert np.allclose(od, expected)
+
+
 def test_mpp2common_objective_power() -> None:
     """Test approximate conversion of mpp to objective power."""
     mapping = [

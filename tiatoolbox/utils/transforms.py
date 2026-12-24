@@ -228,8 +228,7 @@ def rgb2od(img: np.ndarray) -> np.ndarray:
         >>> od_img = transforms.rgb2od(rgb_img)
 
     """
-    mask = img == 0
-    img[mask] = 1
+    img = np.where(img == 0, 1, img)
     return np.maximum(-1 * np.log(img / 255), 1e-6)
 
 

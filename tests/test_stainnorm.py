@@ -98,6 +98,26 @@ def test_custom_normalize(source_image: Path, norm_ruifrok: Path) -> None:
     assert np.mean(np.absolute(custom_img / 255.0 - transform / 255.0)) < 1e-2
 
 
+@pytest.mark.parametrize("method_name", ["ruifrok", "macenko"])
+def test_normalize_read_only_input(method_name: str) -> None:
+    """Test that stain normalization leaves the input images untouched."""
+    rng = np.random.default_rng(0)
+    target_img = rng.integers(0, 256, (32, 32, 3), dtype=np.uint8)
+    source_img = rng.integers(0, 256, (32, 32, 3), dtype=np.uint8)
+    source_img[:4, :4] = 0
+    source_copy = source_img.copy()
+    # e.g. np.asarray(PIL.Image) gives a read-only array
+    target_img.setflags(write=False)
+    source_img.setflags(write=False)
+
+    norm = get_normalizer(method_name)
+    norm.fit(target_img)
+    transform = norm.transform(source_img)
+
+    assert np.shape(transform) == np.shape(source_img)
+    assert np.array_equal(source_img, source_copy)
+
+
 def test_get_normalizer_assertion() -> None:
     """Test get normalizer assertion error."""
     stain_matrix = np.array([[0.65, 0.70, 0.29], [0.07, 0.99, 0.11]])
