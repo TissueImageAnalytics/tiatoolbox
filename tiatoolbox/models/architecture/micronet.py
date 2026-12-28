@@ -655,7 +655,7 @@ class MicroNet(ModelABC):
         nuclei_seg = {
             "task_type": self.tasks[0],
             "predictions": (
-                da.array(pred_inst) if isinstance(raw_maps[0], da.Array) else pred_inst
+                da.array(canvas) if isinstance(raw_maps[0], da.Array) else canvas
             ),
             "info_dict": nuc_inst_info_dict_,
             "seg_type": "instance",

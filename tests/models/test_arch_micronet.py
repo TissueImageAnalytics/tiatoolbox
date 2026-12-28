@@ -63,6 +63,21 @@ def test_value_error() -> None:
         _ = MicroNet(num_output_channels=1)
 
 
+def test_postproc_fills_holes() -> None:
+    """Test that the holes in nuclei are filled in the predictions."""
+    prob = np.zeros((40, 60, 2), dtype=np.float32)
+    prob[5:17, 10:22, 1] = 1
+    prob[9:12, 14:17, 1] = 0
+    prob[20:35, 30:50, 1] = 1
+
+    output = MicroNet().postproc([prob], verbose=False)[0]
+
+    expected = np.zeros((40, 60), dtype=np.int32)
+    expected[5:17, 10:22] = 1
+    expected[20:35, 30:50] = 2
+    np.testing.assert_array_equal(output["predictions"], expected)
+
+
 @pytest.mark.skipif(
     toolbox_env.running_on_ci() or not ON_GPU,
     reason="Local test on machine with GPU.",
