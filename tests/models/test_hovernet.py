@@ -102,6 +102,45 @@ def test_unit_blocks() -> None:
         _ = ResidualBlock(16, [1, 3, 1], [16, 16], 3)
 
 
+def test_get_instance_info() -> None:
+    """Test instance info for touching nuclei and non-consecutive IDs."""
+    pred_inst = np.zeros((12, 14), dtype=np.int32)
+    pred_inst[1:5, 2:6] = 2
+    # nucleus 5 touches nucleus 2 and lies partly within its bounding box
+    pred_inst[4:9, 5:9] = 5
+    # two pixels do not make a contour, so this one is skipped
+    pred_inst[10, 11:13] = 7
+    pred_type = np.zeros_like(pred_inst)
+    pred_type[pred_inst == 2] = 1
+    pred_type[pred_inst == 5] = 3
+    pred_type[8, 5:9] = 4
+
+    info = HoVerNet.get_instance_info(pred_inst, pred_type, offset=(100, 200))
+
+    assert list(info) == [2, 5]
+    assert info[2]["box"].tolist() == [102, 201, 106, 205]
+    assert info[5]["box"].tolist() == [105, 204, 109, 209]
+    # nucleus 2 loses its bottom right pixel to nucleus 5
+    assert info[2]["centroid"] == pytest.approx([103.4, 202.4])
+    assert info[5]["centroid"] == pytest.approx([106.5, 206.0])
+    assert [105, 204] not in info[2]["contours"].tolist()
+    assert info[5]["contours"].tolist() == [
+        [105, 204],
+        [105, 208],
+        [108, 208],
+        [108, 204],
+    ]
+    assert (info[2]["type"], info[5]["type"]) == (1, 3)
+    assert info[2]["prob"] == pytest.approx(1.0)
+    assert info[5]["prob"] == pytest.approx(0.8)
+
+
+@pytest.mark.parametrize("shape", [(0, 0), (0, 5), (8, 8)])
+def test_get_instance_info_no_nuclei(shape: tuple[int, int]) -> None:
+    """Test instance info for empty tiles and tiles with only background."""
+    assert HoVerNet.get_instance_info(np.zeros(shape, dtype=np.int32)) == {}
+
+
 def test_hovernet_postproc_empty_instances(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

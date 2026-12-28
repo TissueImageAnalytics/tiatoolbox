@@ -57,6 +57,31 @@ def test_functionality(
     Path(weights_path).unlink()
 
 
+def test_postproc_instances() -> None:
+    """Test that nuclei holes are filled and small objects are removed."""
+    prob = np.zeros((40, 60, 2), dtype=np.float32)
+    # first object is too small, so the remaining IDs do not start at 1
+    prob[1:4, 1:4, 1] = 1
+    prob[5:17, 10:22, 1] = 1
+    prob[9:12, 14:17, 1] = 0  # off-centre hole, moves the centroid if not filled
+    prob[20:35, 30:50, 1] = 1
+
+    output = MicroNet().postproc([prob], offset=(3, 7), verbose=False)[0]
+
+    boxes = np.array(list(output["info_dict"]["box"]))
+    centroids = np.array(list(output["info_dict"]["centroid"]))
+    np.testing.assert_array_equal(boxes, [[13, 12, 25, 24], [33, 27, 53, 42]])
+    np.testing.assert_allclose(centroids, [[18.5, 17.5], [42.5, 34.0]])
+    assert np.unique(output["predictions"]).tolist() == [0, 2, 3]
+
+
+@pytest.mark.parametrize("shape", [(0, 0, 2), (0, 5, 2)])
+def test_postproc_zero_size(shape: tuple[int, int, int]) -> None:
+    """Test post-processing of a tile without pixels."""
+    output = MicroNet().postproc([np.zeros(shape, dtype=np.float32)])[0]
+    assert len(output["info_dict"]["box"]) == 0
+
+
 def test_value_error() -> None:
     """Test to generate value error is num_output_channels < 2."""
     with pytest.raises(ValueError, match="Number of classes should be >=2"):
