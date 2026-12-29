@@ -372,10 +372,10 @@ class TilePyramidGenerator:
                 """Write the tile to the output zip."""
                 bio = BytesIO()
                 tile.save(bio, format="jpeg")
-                bio.seek(0)
                 tar_info = tarfile.TarInfo(name=str(tile_path))
                 tar_info.mtime = int(time.time())
                 tar_info.size = bio.tell()
+                bio.seek(0)
                 tar_archive.addfile(tarinfo=tar_info, fileobj=bio)
 
         for level in range(self.level_count):

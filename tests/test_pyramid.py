@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+import tarfile
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -115,6 +117,27 @@ def test_zoomify_dump_options_combinations(track_tmp_path: Path) -> None:
                 out_path = out_path.with_suffix(f".{container}")
             dz.dump(out_path, container=container, compression=compression)
             assert out_path.exists()
+
+
+def test_zoomify_dump_tar_contents(track_tmp_path: Path) -> None:
+    """Test that a tar dump holds the same tiles as a zip dump."""
+    array = data.camera()
+    wsi = virtual.VirtualWSIReader(array)
+    dz = pyramid.ZoomifyGenerator(wsi, tile_size=64)
+    zip_path = track_tmp_path / "pyramid.zip"
+    tar_path = track_tmp_path / "pyramid.tar"
+    dz.dump(zip_path, container="zip")
+    dz.dump(tar_path, container="tar")
+
+    with zipfile.ZipFile(zip_path) as archive:
+        zip_tiles = {name: archive.read(name) for name in archive.namelist()}
+    with tarfile.open(tar_path) as archive:
+        tar_tiles = {
+            member.name: archive.extractfile(member).read() for member in archive
+        }
+
+    assert len(tar_tiles) == len(dz)
+    assert tar_tiles == zip_tiles
 
 
 def test_zoomify_dump_compression_error(track_tmp_path: Path) -> None:
