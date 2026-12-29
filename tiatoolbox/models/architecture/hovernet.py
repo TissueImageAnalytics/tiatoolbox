@@ -24,7 +24,7 @@ from tiatoolbox.models.architecture.utils import (
     centre_crop_to_shape,
 )
 from tiatoolbox.models.models_abc import ModelABC
-from tiatoolbox.utils.misc import get_bounding_box, pad_contours
+from tiatoolbox.utils.misc import pad_contours
 
 
 class TFSamepaddingLayer(nn.Module):
@@ -669,6 +669,13 @@ class HoVerNet(ModelABC):
         """
         inst_id_list = np.unique(pred_inst)[1:]  # exclude background
         inst_info_dict = {}
+        # Find all bounding boxes in one pass instead of scanning the whole
+        # map for each instance. `find_objects` raises an error on empty arrays.
+        inst_slices = (
+            ndimage.find_objects(pred_inst, max_label=int(inst_id_list[-1]))
+            if len(inst_id_list) > 0
+            else []
+        )
         tqdm_loop = tqdm(
             inst_id_list,
             leave=False,
@@ -676,11 +683,10 @@ class HoVerNet(ModelABC):
             disable=not verbose,
         )
         for inst_id in tqdm_loop:
-            inst_map = pred_inst == inst_id
-            inst_box = get_bounding_box(inst_map)
+            rows, cols = inst_slices[int(inst_id) - 1]
+            inst_box = np.array([cols.start, rows.start, cols.stop, rows.stop])
             inst_box_tl = inst_box[:2] + offset
-            inst_map = inst_map[inst_box[1] : inst_box[3], inst_box[0] : inst_box[2]]
-            inst_map = inst_map.astype(np.uint8)
+            inst_map = (pred_inst[rows, cols] == inst_id).astype(np.uint8)
             inst_moment = cv2.moments(inst_map)
             inst_contour = cv2.findContours(
                 inst_map,

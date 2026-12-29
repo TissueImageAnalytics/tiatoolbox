@@ -606,27 +606,22 @@ class MicroNet(ModelABC):
         pred_inst = morphology.remove_small_objects(pred_inst, max_size=49)
         canvas = np.zeros(pred_inst.shape[:2], dtype=np.int32)
         # if margin is zero, there could be arrays of size zero.
-        max_value = 0 if not np.any(pred_inst) else np.max(pred_inst)
+        inst_slices = ndimage.find_objects(pred_inst) if np.any(pred_inst) else []
         tqdm_loop = tqdm(
-            range(1, max_value + 1),
+            inst_slices,
             leave=False,
             desc="Performing morphological operations to improve segmentation quality.",
             disable=not verbose,
         )
-        for inst_id in tqdm_loop:
-            # Get coordinates of this instance
-            ys, xs = np.where(pred_inst == inst_id)
-            if len(xs) == 0:
+        for inst_id, inst_slice in enumerate(tqdm_loop, start=1):
+            if inst_slice is None:
                 continue  # skip empty IDs
-            # Bounding box
-            y1, y2 = ys.min(), ys.max() + 1
-            x1, x2 = xs.min(), xs.max() + 1
             # Crop region
-            crop = pred_inst[y1:y2, x1:x2] == inst_id
+            crop = pred_inst[inst_slice] == inst_id
             # Fill holes only inside this small region
             filled = ndimage.binary_fill_holes(crop)
             # Paste back into canvas
-            canvas[y1:y2, x1:x2][filled] = inst_id
+            canvas[inst_slice][filled] = inst_id
 
         nuc_inst_info_dict = HoVerNet.get_instance_info(canvas, offset=offset)
 
